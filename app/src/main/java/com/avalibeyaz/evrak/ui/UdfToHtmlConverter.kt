@@ -198,6 +198,7 @@ object UdfToHtmlConverter {
                         color: #000000;
                         word-wrap: break-word;
                         overflow-wrap: break-word;
+                        overflow: hidden;
                         flex-shrink: 0;
                         $bgStyle
                     }
@@ -217,14 +218,46 @@ object UdfToHtmlConverter {
                         margin: 0; 
                         padding: 0; 
                         white-space: pre-wrap;
+                        overflow-wrap: break-word;
+                        word-wrap: break-word;
+                        overflow: hidden;
+                        max-width: 100%;
+                        box-sizing: border-box;
                     }
                     .udf-page-break { border-top: 1px dashed #bbbbbb; margin: 24pt 0; }
                     table.udf-table { border-collapse: collapse; margin: 8pt 0; width: 100%; table-layout: fixed; }
                     table.udf-table td { padding: 3pt 5.4pt; vertical-align: top; word-break: break-word; overflow-wrap: break-word; }
-                    .udf-tab { display: inline-block; min-width: 14pt; white-space: pre; }
-                    .udf-list-row { display: grid; width: 100%; align-items: flex-start; }
-                    .udf-list-marker { grid-column: 1; padding-right: 8pt; word-break: break-word; }
-                    .udf-list-content { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+                    .udf-tab { 
+                        display: inline-block; 
+                        min-width: 14pt; 
+                        max-width: 100%; 
+                        white-space: pre; 
+                        overflow: hidden;
+                        vertical-align: bottom;
+                    }
+                    .udf-list-row { 
+                        display: grid; 
+                        width: 100%; 
+                        max-width: 100%;
+                        box-sizing: border-box;
+                        align-items: flex-start; 
+                        overflow: hidden;
+                    }
+                    .udf-list-marker { 
+                        grid-column: 1; 
+                        padding-right: 8pt; 
+                        word-break: break-word; 
+                        overflow-wrap: anywhere;
+                        min-width: 0;
+                        max-width: 100%;
+                    }
+                    .udf-list-content { 
+                        grid-column: 2; 
+                        min-width: 0; 
+                        max-width: 100%;
+                        overflow-wrap: anywhere; 
+                        overflow: hidden;
+                    }
                     .udf-verification-bar { 
                         border-top: 1px solid #333; 
                         margin-top: 24pt; 
@@ -521,13 +554,17 @@ object UdfToHtmlConverter {
         }
 
         private fun parseTabStops(p: Element): List<Double> {
-            val tabSetAttr = p.attrOrNull("TabSet") ?: return emptyList()
-            return tabSetAttr.split(",")
-                .mapNotNull { token ->
-                    val parts = token.trim().split(":")
-                    parts.firstOrNull()?.toDoubleOrNull()
-                }
-                .filter { it > 0 }
+            val tabSetAttr = p.attrOrNull("TabSet")
+            if (!tabSetAttr.isNullOrBlank()) {
+                val parsed = tabSetAttr.split(",")
+                    .mapNotNull { token ->
+                        val parts = token.trim().split(":")
+                        parts.firstOrNull()?.toDoubleOrNull()
+                    }
+                    .filter { it > 0 }
+                if (parsed.isNotEmpty()) return parsed.sorted()
+            }
+            return (1..13).map { it * 36.0 }
         }
 
         private fun renderParagraph(
@@ -647,7 +684,7 @@ object UdfToHtmlConverter {
                 }
 
                 if (body.isEmpty()) body = "&nbsp;"
-                val gridCols = "minmax(${markerWidth}pt, max-content) 1fr"
+                val gridCols = "${markerWidth}pt minmax(0, 1fr)"
                 return "<div class=\"udf-paragraph\" style=\"$style\"><div class=\"udf-list-row\" style=\"grid-template-columns: $gridCols;\"><div class=\"udf-list-marker\">$marker&nbsp;</div><div class=\"udf-list-content\">$body</div></div></div>"
             }
 
@@ -663,22 +700,20 @@ object UdfToHtmlConverter {
         }
 
         private class TabState(val tabStops: List<Double>) {
-            var tabIndex = 0
             var currentPosPt = 0.0
 
             fun nextTabHtml(): String {
-                val html: String
-                if (tabIndex < tabStops.size) {
-                    val targetPos = tabStops[tabIndex]
-                    val width = (targetPos - currentPosPt).coerceAtLeast(14.0)
+                val targetPos = tabStops.firstOrNull { it > currentPosPt + 2.0 }
+                val width: Double
+                if (targetPos != null) {
+                    width = (targetPos - currentPosPt).coerceIn(14.0, 480.0)
                     currentPosPt = targetPos
-                    tabIndex++
-                    html = "<span class=\"udf-tab\" style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
                 } else {
-                    currentPosPt += 28.0
-                    html = "<span class=\"udf-tab\">&nbsp;</span>"
+                    val nextPos = ((currentPosPt / 36.0).toInt() + 1) * 36.0
+                    width = (nextPos - currentPosPt).coerceIn(14.0, 100.0)
+                    currentPosPt = nextPos
                 }
-                return html
+                return "<span class=\"udf-tab\" style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
             }
 
             fun addTextLength(len: Int) {
@@ -843,10 +878,17 @@ object UdfToHtmlConverter {
             val chunk = StringBuilder()
             var i = 0
 
+            val isUnderlined = styleStr.contains("text-decoration:underline")
+
             fun flushChunk() {
                 if (chunk.isNotEmpty()) {
                     val str = chunk.toString()
-                    out.append("<span style=\"$styleStr\">${htmlEscape(str)}</span>")
+                    val escaped = htmlEscape(str)
+                    if (isUnderlined && str.isBlank()) {
+                        out.append("<span style=\"$styleStr display:inline-block; max-width:100%; vertical-align:bottom;\">$escaped</span>")
+                    } else {
+                        out.append("<span style=\"$styleStr\">$escaped</span>")
+                    }
                     tabState?.addTextLength(str.length)
                     chunk.clear()
                 }
@@ -856,7 +898,11 @@ object UdfToHtmlConverter {
                 if (cleanText[i] == '\t') {
                     flushChunk()
                     val tabHtml = tabState?.nextTabHtml() ?: "<span class=\"udf-tab\">&nbsp;</span>"
-                    out.append(tabHtml)
+                    if (isUnderlined) {
+                        out.append("<span style=\"$styleStr display:inline-block; max-width:100%; vertical-align:bottom;\">$tabHtml</span>")
+                    } else {
+                        out.append(tabHtml)
+                    }
                     i++
                 } else {
                     chunk.append(cleanText[i])
