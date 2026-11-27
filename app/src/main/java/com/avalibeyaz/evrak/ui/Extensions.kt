@@ -117,30 +117,17 @@ fun Context.showOpenedWithEvrakToast() {
 }
 
 fun openDocumentTask(context: Context, filePath: String, displayName: String) {
-    if (isArchiveType(filePath)) {
-        val intent = Intent(context, com.avalibeyaz.evrak.MainActivity::class.java).apply {
-            putExtra("file_path", filePath)
-            putExtra("display_name", displayName)
-            putExtra("open_archive", true)
-            putExtra("internal_open", true)
-            if (context !is Activity) {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
-        context.startActivity(intent)
-    } else {
-        val file = File(filePath)
-        val uri = Uri.fromFile(file)
-        val intent = Intent(context, com.avalibeyaz.evrak.DocumentActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            setDataAndType(uri, getMimeType(filePath))
-            putExtra("file_path", filePath)
-            putExtra("display_name", displayName)
-            putExtra("internal_open", true)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
-        }
-        context.startActivity(intent)
+    val file = File(filePath)
+    val uri = Uri.fromFile(file)
+    val intent = Intent(context, com.avalibeyaz.evrak.DocumentActivity::class.java).apply {
+        action = Intent.ACTION_VIEW
+        setDataAndType(uri, getMimeType(filePath))
+        putExtra("file_path", filePath)
+        putExtra("display_name", displayName)
+        putExtra("internal_open", true)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     }
+    context.startActivity(intent)
 }
 
 fun shareEvrakLogEmail(context: Context, filePath: String, displayName: String? = null) {

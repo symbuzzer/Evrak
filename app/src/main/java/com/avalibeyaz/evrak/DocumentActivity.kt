@@ -1,13 +1,10 @@
 package com.avalibeyaz.evrak
 
 import android.app.ActivityManager
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.OpenableColumns
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -16,6 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.avalibeyaz.evrak.ui.*
 import com.avalibeyaz.evrak.ui.theme.EvrakTheme
 import kotlinx.coroutines.Dispatchers
@@ -54,33 +56,40 @@ class DocumentActivity : AppCompatActivity() {
                             finish()
                         }
                     )
-                } else if (activeIntent != null) {
-                    val filePathExtra = activeIntent.getStringExtra("file_path") ?: ""
-                    val displayNameExtra = activeIntent.getStringExtra("display_name") ?: ""
-                    val uriExtra: Uri? = activeIntent.documentUri()
-
-                    if ((uriExtra != null && isDirectoryUri(uriExtra)) || (filePathExtra.isNotEmpty() && File(filePathExtra).isDirectory)) {
-                        SideEffect {
-                            finish()
-                        }
-                        return@EvrakTheme
-                    }
-
-                    if (displayNameExtra.isNotEmpty()) {
-                        SideEffect {
-                            setDocumentTaskDescription(displayNameExtra)
-                        }
-                    }
-
-                    var currentFilePath by remember(activeIntent) { mutableStateOf(filePathExtra) }
-                    var currentDisplayName by remember(activeIntent) { mutableStateOf(displayNameExtra) }
-                    var forceTextState by remember(activeIntent) { mutableStateOf(false) }
-                    var isLoading by remember(activeIntent) { mutableStateOf(currentFilePath.isEmpty() && uriExtra != null) }
-                    var documentError by remember(activeIntent) { mutableStateOf<String?>(null) }
+                } else {
+                    val navController = rememberNavController()
+                    var documentError by remember { mutableStateOf<String?>(null) }
+                    var isProcessingIntent by remember(activeIntent) { mutableStateOf(activeIntent != null) }
 
                     LaunchedEffect(activeIntent) {
+                        if (activeIntent == null) {
+                            isProcessingIntent = false
+                            return@LaunchedEffect
+                        }
+
+                        val filePathExtra = activeIntent.getStringExtra("file_path") ?: ""
+                        val displayNameExtra = activeIntent.getStringExtra("display_name") ?: ""
+                        val uriExtra: Uri? = activeIntent.documentUri()
+
+                        if ((uriExtra != null && isDirectoryUri(uriExtra)) || (filePathExtra.isNotEmpty() && File(filePathExtra).isDirectory)) {
+                            finish()
+                            return@LaunchedEffect
+                        }
+
                         val isExternal = activeIntent.isExternalOpenIntent()
-                        if (currentFilePath.isEmpty() && uriExtra != null) {
+
+                        if (filePathExtra.isNotEmpty()) {
+                            if (isExternal) {
+                                showOpenedWithEvrakToast()
+                            }
+                            viewModel.ensureEvrak(filePathExtra, displayNameExtra) { evrak ->
+                                setDocumentTaskDescription(evrak.name)
+                                isProcessingIntent = false
+                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}") {
+                                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                                }
+                            }
+                        } else if (uriExtra != null) {
                             try {
                                 contentResolver.takePersistableUriPermission(
                                     uriExtra,
@@ -93,28 +102,101 @@ class DocumentActivity : AppCompatActivity() {
                                 resolver = contentResolver,
                                 onError = { error ->
                                     documentError = error
-                                    isLoading = false
+                                    isProcessingIntent = false
                                 },
                                 onOpened = { evrak ->
                                     if (isExternal) {
                                         showOpenedWithEvrakToast()
                                     }
-                                    currentFilePath = evrak.path
-                                    currentDisplayName = evrak.name
                                     setDocumentTaskDescription(evrak.name)
-                                    isLoading = false
+                                    isProcessingIntent = false
+                                    navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}") {
+                                        popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                                    }
                                 }
                             )
-                        } else if (currentFilePath.isNotEmpty()) {
-                            if (isExternal) {
-                                showOpenedWithEvrakToast()
+                        } else {
+                            isProcessingIntent = false
+                            finish()
+                        }
+                    }
+
+                    NavHost(
+                        navController = navController,
+                        startDestination = "document_processor"
+                    ) {
+                        composable("document_processor") {
+                            WaitScreenOverlay(
+                                show = isProcessingIntent,
+                                message = stringResource(id = R.string.loading)
+                            )
+                        }
+                        composable(
+                            route = "viewer/{filePath}/{displayName}?forceText={forceText}",
+                            arguments = listOf(
+                                navArgument("filePath") { type = NavType.StringType },
+                                navArgument("displayName") { type = NavType.StringType },
+                                navArgument("forceText") {
+                                    type = NavType.BoolType
+                                    defaultValue = false
+                                }
+                            )
+                        ) { backStackEntry ->
+                            val filePath = backStackEntry.arguments?.getString("filePath") ?: ""
+                            val displayName = backStackEntry.arguments?.getString("displayName") ?: ""
+                            val forceText = backStackEntry.arguments?.getBoolean("forceText") ?: false
+
+                            val onBackSafe = {
+                                val historySavingEnabled = getSharedPreferences("evrak_prefs", android.content.Context.MODE_PRIVATE).getBoolean("history_saving_enabled", true)
+                                if (!historySavingEnabled && filePath.isNotEmpty()) {
+                                    try { File(filePath).delete() } catch (_: Exception) {}
+                                }
+                                if (backStackEntry.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                                    if (!navController.popBackStack()) {
+                                        if (!historySavingEnabled) {
+                                            finishAndRemoveTask()
+                                        } else {
+                                            finish()
+                                        }
+                                    }
+                                }
                             }
-                            setDocumentTaskDescription(currentDisplayName)
-                            isLoading = false
-                            viewModel.ensureEvrak(currentFilePath, currentDisplayName) { evrak ->
-                                currentFilePath = evrak.path
-                                currentDisplayName = evrak.name
+
+                            val onRenameSafe: (String) -> Unit = { newName ->
+                                viewModel.renameDocument(filePath, displayName, newName) { updated ->
+                                    setDocumentTaskDescription(updated.name)
+                                    navController.navigate("viewer/${Uri.encode(updated.path)}/${Uri.encode(updated.name)}?forceText=$forceText") {
+                                        popUpTo("viewer/${Uri.encode(filePath)}/${Uri.encode(displayName)}?forceText=$forceText") { inclusive = true }
+                                    }
+                                }
                             }
+
+                            LaunchedEffect(filePath, displayName) {
+                                if (displayName.isNotEmpty()) {
+                                    setDocumentTaskDescription(displayName)
+                                }
+                                viewModel.ensureEvrak(filePath, displayName) { _ -> }
+                            }
+
+                            DocumentViewerContent(
+                                filePath = filePath,
+                                displayName = displayName,
+                                forceText = forceText,
+                                onBack = onBackSafe,
+                                onShare = { shareFile(filePath) },
+                                onRename = onRenameSafe,
+                                onTryAsText = {
+                                    navController.navigate("viewer/${Uri.encode(filePath)}/${Uri.encode(displayName)}?forceText=true") {
+                                        popUpTo("viewer/${Uri.encode(filePath)}/${Uri.encode(displayName)}") { inclusive = true }
+                                    }
+                                },
+                                onEntryClick = { entryPath, entryName ->
+                                    viewModel.ensureEvrak(entryPath, entryName) { evrak ->
+                                        openDocumentTask(context, evrak.path, evrak.name)
+                                    }
+                                },
+                                viewModel = viewModel
+                            )
                         }
                     }
 
@@ -124,41 +206,10 @@ class DocumentActivity : AppCompatActivity() {
                             viewModel = viewModel,
                             onDismiss = {
                                 documentError = null
-                                if (currentFilePath.isEmpty()) {
+                                if (navController.currentDestination?.route == "document_processor") {
                                     finish()
                                 }
                             }
-                        )
-                    }
-                    if (isLoading || currentFilePath.isEmpty()) {
-                        WaitScreenOverlay(
-                            show = isLoading,
-                            message = stringResource(id = R.string.loading)
-                        )
-                    } else {
-                        DocumentViewerContent(
-                            filePath = currentFilePath,
-                            displayName = currentDisplayName,
-                            forceText = forceTextState,
-                            onBack = {
-                                val historySavingEnabled = getSharedPreferences("evrak_prefs", android.content.Context.MODE_PRIVATE).getBoolean("history_saving_enabled", true)
-                                if (!historySavingEnabled && currentFilePath.isNotEmpty()) {
-                                    try { File(currentFilePath).delete() } catch (_: Exception) {}
-                                    finishAndRemoveTask()
-                                } else {
-                                    finish()
-                                }
-                            },
-                            onShare = { shareFile(currentFilePath) },
-                            onRename = { newName ->
-                                viewModel.renameDocument(currentFilePath, currentDisplayName, newName) { updated ->
-                                    currentFilePath = updated.path
-                                    currentDisplayName = updated.name
-                                    setDocumentTaskDescription(updated.name)
-                                }
-                            },
-                            onTryAsText = { forceTextState = true },
-                            viewModel = viewModel
                         )
                     }
                 }
@@ -170,16 +221,6 @@ class DocumentActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         currentIntentState = intent
-    }
-
-    private fun queryDisplayName(uri: Uri): String? {
-        val name = try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (_: Exception) {
-            null
-        }
-        return name ?: uri.lastPathSegment
     }
 
     private fun isDirectoryUri(uri: Uri): Boolean {
@@ -242,6 +283,7 @@ private fun DocumentViewerContent(
     onShare: () -> Unit,
     onRename: (String) -> Unit,
     onTryAsText: () -> Unit,
+    onEntryClick: (String, String) -> Unit,
     viewModel: MainViewModel
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -383,11 +425,7 @@ private fun DocumentViewerContent(
                 onBackClick = onBack,
                 onShareClick = onShare,
                 onRenameClick = onRename,
-                onEntryClick = { entryPath, entryName ->
-                    viewModel.ensureEvrak(entryPath, entryName) { evrak ->
-                        openDocumentTask(context, evrak.path, evrak.name)
-                    }
-                },
+                onEntryClick = onEntryClick,
                 onDeleteClick = onDelete
             )
         }
@@ -398,11 +436,7 @@ private fun DocumentViewerContent(
                 onBackClick = onBack,
                 onShareClick = onShare,
                 onRenameClick = onRename,
-                onEntryClick = { entryPath, entryName ->
-                    viewModel.ensureEvrak(entryPath, entryName) { evrak ->
-                        openDocumentTask(context, evrak.path, evrak.name)
-                    }
-                },
+                onEntryClick = onEntryClick,
                 onDeleteClick = onDelete
             )
         }
