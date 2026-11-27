@@ -329,7 +329,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                     )
                 }
                 isUdf -> {
-                    UdfViewerScreen(
+                    UdfToPdfLoader(
                         filePath = filePath,
                         displayName = displayName,
                         onBackClick = onBackSafe,

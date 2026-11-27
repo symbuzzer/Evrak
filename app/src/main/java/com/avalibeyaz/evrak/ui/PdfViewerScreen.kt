@@ -93,7 +93,8 @@ fun PdfViewerScreen(
     onRenameClick: (String) -> Unit = {},
     enableSearch: Boolean = true,
     onDeleteClick: (() -> Unit)? = null,
-    originalFilePath: String? = null
+    originalFilePath: String? = null,
+    extraActions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(true) }
@@ -183,6 +184,7 @@ fun PdfViewerScreen(
                         }
                     },
                     actions = {
+                        extraActions()
                         if (enableSearch) {
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
@@ -281,8 +283,7 @@ fun PdfViewerScreen(
                                         leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
-                                            val targetPath = originalFilePath ?: filePath
-                                            printFile(context, targetPath, displayName) { converting ->
+                                            printFile(context, filePath, displayName) { converting ->
                                                 isPrinting = converting
                                             }
                                         }
