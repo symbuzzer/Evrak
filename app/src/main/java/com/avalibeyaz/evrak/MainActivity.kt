@@ -111,11 +111,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                 historyList = historyList,
                 onItemClick = { evrak ->
                     viewModel.updateEvrakTimestamp(evrak)
-                    if (isArchiveType(evrak.path)) {
-                        navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}")
-                    } else {
-                        openDocumentTask(context, evrak.path, evrak.name)
-                    }
+                    openDocumentTask(context, evrak.path, evrak.name)
                 },
                 onDeleteClick = { evrak ->
                     viewModel.deleteEvrak(evrak)
@@ -146,11 +142,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                             openDocumentError = error
                         },
                         onOpened = { evrak ->
-                            if (isArchiveType(evrak.path)) {
-                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}")
-                            } else {
-                                openDocumentTask(context, evrak.path, evrak.name)
-                            }
+                            openDocumentTask(context, evrak.path, evrak.name)
                         }
                     )
                 },
@@ -347,7 +339,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         onRenameClick = onRenameSafe,
                         onEntryClick = { entryPath, entryName ->
                             viewModel.ensureEvrak(entryPath, entryName) { evrak ->
-                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}")
+                                openDocumentTask(context, evrak.path, evrak.name)
                             }
                         },
                         onDeleteClick = onDeleteSafe
@@ -362,7 +354,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         onRenameClick = onRenameSafe,
                         onEntryClick = { entryPath, entryName ->
                             viewModel.ensureEvrak(entryPath, entryName) { evrak ->
-                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}")
+                                openDocumentTask(context, evrak.path, evrak.name)
                             }
                         },
                         onDeleteClick = onDeleteSafe
@@ -440,16 +432,10 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                     if (isExternal) {
                         context.showOpenedWithEvrakToast()
                     }
-                    if (isArchiveType(path)) {
-                        navController.navigate("viewer/${Uri.encode(path)}/${Uri.encode(name)}") {
+                    openDocumentTask(context, path, name)
+                    if (navController.currentDestination?.route == "intent_processor") {
+                        navController.navigate("history") {
                             popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    } else {
-                        openDocumentTask(context, path, name)
-                        if (navController.currentDestination?.route == "intent_processor") {
-                            navController.navigate("history") {
-                                popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                            }
                         }
                     }
                 }
@@ -482,16 +468,10 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         if (isExternal) {
                             context.showOpenedWithEvrakToast()
                         }
-                        if (isArchiveType(evrak.path)) {
-                            navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}") {
+                        openDocumentTask(context, evrak.path, evrak.name)
+                        if (navController.currentDestination?.route == "intent_processor") {
+                            navController.navigate("history") {
                                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                            }
-                        } else {
-                            openDocumentTask(context, evrak.path, evrak.name)
-                            if (navController.currentDestination?.route == "intent_processor") {
-                                navController.navigate("history") {
-                                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                                }
                             }
                         }
                     }

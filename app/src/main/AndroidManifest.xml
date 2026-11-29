@@ -103,7 +103,8 @@
         <activity
             android:name=".DocumentActivity"
             android:exported="true"
-            android:documentLaunchMode="intoExisting"
+            android:documentLaunchMode="always"
+            android:autoRemoveFromRecents="false"
             android:theme="@style/Theme.Evrak">
 
             <intent-filter>
