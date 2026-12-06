@@ -29,6 +29,7 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 
 ## Neden Evrak?
 
+- ✅ **İnternet erişimi yok**
 - ✅ **Tamamen ücretsiz**
 - ✅ **Reklamsız**
 - ✅ **%100 Türkçe** - İngilizce dil desteği de mevcut
