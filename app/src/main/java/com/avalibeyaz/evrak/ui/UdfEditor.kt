@@ -14,7 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
@@ -38,9 +40,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.avalibeyaz.evrak.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlin.coroutines.resume
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,8 +83,15 @@ fun UdfEditor(
     var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = isFullScreen) {
-        isFullScreen = false
+    var isEditMode by remember { mutableStateOf(false) }
+    var showEditSignatureWarningDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isFullScreen || isEditMode) {
+        if (isFullScreen) {
+            isFullScreen = false
+        } else if (isEditMode) {
+            isEditMode = false
+        }
     }
 
     DisposableEffect(isFullScreen) {
@@ -202,192 +213,315 @@ fun UdfEditor(
         }
     }
 
+    LaunchedEffect(isEditMode) {
+        if (htmlContent != null && webViewInstance != null) {
+            val htmlToLoad = if (isEditMode) prepareHtmlForEdit(htmlContent!!) else htmlContent!!
+            webViewInstance?.settings?.javaScriptEnabled = isEditMode
+            webViewInstance?.isFocusable = true
+            webViewInstance?.isFocusableInTouchMode = true
+            webViewInstance?.loadDataWithBaseURL("https://evrak.app/", htmlToLoad, "text/html", "UTF-8", null)
+            if (isEditMode) {
+                webViewInstance?.requestFocus()
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             if (!isFullScreen) {
-                TopAppBar(
-                    title = {
-                        MarqueeTitle(
-                            title = displayName,
-                            onRenameClick = onRenameClick
-                        )
-                    },
-                    navigationIcon = {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.back))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = onBackClick) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.back))
+                if (isEditMode) {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = stringResource(id = R.string.edit_document),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { isEditMode = false }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(id = R.string.cancel))
                             }
-                        }
-                    },
-                    actions = {
-                        val hasSignature = signatureInfo?.hasSignature == true
-                        val eSigTooltip = stringResource(id = R.string.e_signature)
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(eSigTooltip)
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = {
-                                if (hasSignature) {
-                                    showSignatureDialog = true
-                                } else {
-                                    Toast.makeText(
-                                        context.applicationContext,
-                                        R.string.document_not_signed,
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_e_signature),
-                                    contentDescription = eSigTooltip,
-                                    tint = if (hasSignature) Color(0xFF2E7D32) else Color(0xFFD32F2F)
-                                )
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.search_in_document))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = {
-                                isSearchOpen = !isSearchOpen
-                                if (!isSearchOpen) {
-                                    searchQuery = ""
-                                    hasSearched = false
-                                    currentMatch = 0
-                                    totalMatches = 0
-                                    webViewInstance?.clearMatches()
-                                }
-                            }) {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = stringResource(id = R.string.search_in_document),
-                                    tint = if (isSearchOpen) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                                )
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.full_screen))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = { isFullScreen = true }) {
-                                Icon(Icons.Default.Fullscreen, contentDescription = stringResource(id = R.string.full_screen))
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.save))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = { showFormatDialog = "save" }) {
-                                Icon(Icons.Default.Save, contentDescription = stringResource(id = R.string.save))
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.more_options))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            Box {
-                                IconButton(onClick = { showMenu = true }) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(id = R.string.more_options))
-                                }
-                                DropdownMenu(
-                                    expanded = showMenu,
-                                    onDismissRequest = { showMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(id = R.string.open_with)) },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-                                        onClick = {
-                                            showMenu = false
-                                            openFileWith(context, filePath, displayName)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(id = R.string.share)) },
-                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                        onClick = {
-                                            showMenu = false
-                                            showFormatDialog = "share"
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(id = R.string.save)) },
-                                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
-                                        onClick = {
-                                            showMenu = false
-                                            showFormatDialog = "save"
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(id = R.string.print)) },
-                                        leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
-                                        onClick = {
-                                            showMenu = false
-                                            printFile(context, filePath, displayName) { converting ->
-                                                isPrinting = converting
+                        },
+                        actions = {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.save_changes))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        if (webViewInstance != null) {
+                                            val editedBlocks = withContext(Dispatchers.Main) {
+                                                suspendCancellableCoroutine<String?> { continuation ->
+                                                    webViewInstance?.evaluateJavascript(
+                                                        UdfToHtmlConverter.EDITED_BLOCKS_SCRIPT
+                                                    ) { result ->
+                                                        if (continuation.isActive) {
+                                                            continuation.resume(result?.takeIf { it.startsWith("[") && it != "[]" })
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (editedBlocks == null) {
+                                                Toast.makeText(context.applicationContext, R.string.save_error, Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                withContext(Dispatchers.IO) {
+                                                    val file = File(filePath)
+                                                    val success = UdfToHtmlConverter.updateUdfFileWithBlocks(file, editedBlocks)
+                                                    if (success) {
+                                                        val refreshedHtml = UdfToHtmlConverter.convertUdfToHtml(file, context)
+                                                        withContext(Dispatchers.Main) {
+                                                            htmlContent = refreshedHtml.ifBlank { htmlContent }
+                                                            signatureInfo = UdfToHtmlConverter.UdfSignatureInfo(hasSignature = false)
+                                                            isEditMode = false
+                                                            Toast.makeText(context.applicationContext, R.string.save_success, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    } else {
+                                                        withContext(Dispatchers.Main) {
+                                                            Toast.makeText(context.applicationContext, R.string.save_error, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(id = R.string.delete), color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                                        onClick = {
-                                            showMenu = false
-                                            showDeleteConfirm = true
-                                        }
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = stringResource(id = R.string.save_changes),
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                         }
-                    }
-                )
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            MarqueeTitle(
+                                title = displayName,
+                                onRenameClick = onRenameClick
+                            )
+                        },
+                        navigationIcon = {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.back))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = onBackClick) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.back))
+                                }
+                            }
+                        },
+                        actions = {
+                            val hasSignature = signatureInfo?.hasSignature == true
+                            val eSigTooltip = stringResource(id = R.string.e_signature)
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(eSigTooltip)
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = {
+                                    if (hasSignature) {
+                                        showSignatureDialog = true
+                                    } else {
+                                        Toast.makeText(
+                                            context.applicationContext,
+                                            R.string.document_not_signed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_e_signature),
+                                        contentDescription = eSigTooltip,
+                                        tint = if (hasSignature) Color(0xFF2E7D32) else Color(0xFFD32F2F)
+                                    )
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.search_in_document))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = {
+                                    isSearchOpen = !isSearchOpen
+                                    if (!isSearchOpen) {
+                                        searchQuery = ""
+                                        hasSearched = false
+                                        currentMatch = 0
+                                        totalMatches = 0
+                                        webViewInstance?.clearMatches()
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = stringResource(id = R.string.search_in_document),
+                                        tint = if (isSearchOpen) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                                    )
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.full_screen))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = { isFullScreen = true }) {
+                                    Icon(Icons.Default.Fullscreen, contentDescription = stringResource(id = R.string.full_screen))
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.edit))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = {
+                                    if (hasSignature) {
+                                        showEditSignatureWarningDialog = true
+                                    } else {
+                                        isEditMode = true
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = stringResource(id = R.string.edit)
+                                    )
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.more_options))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                Box {
+                                    IconButton(onClick = { showMenu = true }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(id = R.string.more_options))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showMenu,
+                                        onDismissRequest = { showMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.open_with)) },
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                                            onClick = {
+                                                showMenu = false
+                                                openFileWith(context, filePath, displayName)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.share)) },
+                                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                            onClick = {
+                                                showMenu = false
+                                                showFormatDialog = "share"
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.save)) },
+                                            leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
+                                            onClick = {
+                                                showMenu = false
+                                                showFormatDialog = "save"
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.print)) },
+                                            leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
+                                            onClick = {
+                                                showMenu = false
+                                                printFile(context, filePath, displayName) { converting ->
+                                                    isPrinting = converting
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(id = R.string.delete), color = MaterialTheme.colorScheme.error) },
+                                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                            onClick = {
+                                                showMenu = false
+                                                showDeleteConfirm = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
             }
         }
     ) { padding ->
+        if (showEditSignatureWarningDialog) {
+            AlertDialog(
+                onDismissRequest = { showEditSignatureWarningDialog = false },
+                title = {
+                    Text(text = stringResource(id = R.string.edit_warning_title))
+                },
+                text = {
+                    Text(text = stringResource(id = R.string.edit_warning_message))
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showEditSignatureWarningDialog = false
+                            isEditMode = true
+                        }
+                    ) {
+                        Text(text = stringResource(id = R.string.continue_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditSignatureWarningDialog = false }) {
+                        Text(text = stringResource(id = R.string.cancel))
+                    }
+                }
+            )
+        }
+
         if (showDeleteConfirm) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
@@ -490,7 +624,7 @@ fun UdfEditor(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (isSearchOpen && !isFullScreen) {
+            if (isSearchOpen && !isFullScreen && !isEditMode) {
                 DocumentSearchBar(
                     searchQuery = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -541,6 +675,8 @@ fun UdfEditor(
                         factory = { ctx ->
                             ObservableWebView(ctx).apply {
                                 webViewInstance = this
+                                isFocusable = true
+                                isFocusableInTouchMode = true
                                 setFindListener { activeMatchOrdinal, numberOfMatches, isDoneCounting ->
                                     if (isDoneCounting) {
                                         currentMatch = if (numberOfMatches > 0) activeMatchOrdinal + 1 else 0
@@ -557,6 +693,9 @@ fun UdfEditor(
                                     override fun onPageFinished(view: WebView?, url: String?) {
                                         super.onPageFinished(view, url)
                                         (view as? ObservableWebView)?.notifyScroll()
+                                        if (isEditMode) {
+                                            view?.evaluateJavascript("document.body.contentEditable = 'true'; document.designMode = 'on';", null)
+                                        }
                                     }
 
                                     override fun shouldOverrideUrlLoading(
@@ -597,7 +736,7 @@ fun UdfEditor(
                                     }
                                 }
                                 settings.apply {
-                                    javaScriptEnabled = false
+                                    javaScriptEnabled = isEditMode
                                     loadWithOverviewMode = true
                                     useWideViewPort = true
                                     builtInZoomControls = true
@@ -608,16 +747,28 @@ fun UdfEditor(
                                     blockNetworkLoads = true
                                     mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                 }
-                                loadDataWithBaseURL("https://evrak.app/", htmlContent!!, "text/html", "UTF-8", null)
+                                val initialHtml = if (isEditMode) prepareHtmlForEdit(htmlContent!!) else htmlContent!!
+                                loadDataWithBaseURL("https://evrak.app/", initialHtml, "text/html", "UTF-8", null)
                             }
                         },
-                        update = { },
+                        update = { webView ->
+                            webView.settings.javaScriptEnabled = isEditMode
+                            webView.isFocusable = true
+                            webView.isFocusableInTouchMode = true
+                            if (isEditMode) {
+                                webView.evaluateJavascript("document.body.contentEditable = 'true'; document.designMode = 'on';", null)
+                            } else {
+                                webView.evaluateJavascript("document.body.contentEditable = 'false'; document.designMode = 'off';", null)
+                            }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    DraggableScrollbar(
-                        adapter = webViewScrollbarAdapter(webViewScrollState, webViewInstance)
-                    )
+                    if (!isEditMode) {
+                        DraggableScrollbar(
+                            adapter = webViewScrollbarAdapter(webViewScrollState, webViewInstance)
+                        )
+                    }
                 }
 
                 WaitScreenOverlay(
@@ -678,4 +829,18 @@ fun UdfEditor(
             }
         )
     }
+}
+
+private fun prepareHtmlForEdit(html: String): String {
+    var result = html
+    result = result.replace(
+        Regex("""<meta\s+http-equiv="Content-Security-Policy"[^>]*>""", RegexOption.IGNORE_CASE),
+        ""
+    )
+    if (!result.contains("contenteditable", ignoreCase = true)) {
+        result = result.replace("<body", "<body contenteditable=\"true\"", ignoreCase = true)
+        result = result.replace("class=\"udf-page\"", "class=\"udf-page\" contenteditable=\"true\"", ignoreCase = true)
+        result = result.replace("class='udf-page'", "class='udf-page' contenteditable='true'", ignoreCase = true)
+    }
+    return result
 }

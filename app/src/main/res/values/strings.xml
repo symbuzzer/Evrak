@@ -139,4 +139,10 @@
     <string name="share_evraklog_title">Share option:</string>
     <string name="more_options">Options</string>
     <string name="signature_warning">Warning: The accuracy of this information is not guaranteed</string>
+    <string name="edit">Edit</string>
+    <string name="edit_document">Edit document</string>
+    <string name="edit_warning_title">Signature will be removed</string>
+    <string name="edit_warning_message">This document is digitally signed. If changes are made, the e-signature(s) will be deleted. Do you want to continue?</string>
+    <string name="continue_action">Continue</string>
+    <string name="save_changes">Save changes</string>
 </resources>

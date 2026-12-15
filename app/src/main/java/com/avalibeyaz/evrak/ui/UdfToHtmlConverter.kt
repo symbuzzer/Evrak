@@ -290,6 +290,7 @@ object UdfToHtmlConverter {
         private val dataRowsMap = mutableMapOf<String, MutableList<Map<String, String>>>()
         private var webId: String? = null
         private var defaultHanging: Double = 142.0
+        private val paragraphIds = java.util.IdentityHashMap<Element, Int>()
 
         fun parseToHtmlBody(): UdfBody {
             val factory = DocumentBuilderFactory.newInstance().apply {
@@ -329,6 +330,11 @@ object UdfToHtmlConverter {
             contentPool = contentEl?.textContent ?: ""
             stylesEl?.let { parseStyles(it) }
             dataEl?.let { parseData(it) }
+
+            elementsEl?.let { elements ->
+                val all = elements.getElementsByTagName("paragraph")
+                for (i in 0 until all.length) paragraphIds[all.item(i) as Element] = i
+            }
 
             val hangingValues = mutableListOf<Double>()
             elementsEl?.let { elements ->
@@ -408,7 +414,7 @@ object UdfToHtmlConverter {
             webId?.let {
                 val lastIdx = pagesHtml.size - 1
                 val lastPageContent = pagesHtml[lastIdx]
-                val verificationBar = "<div class='udf-verification-bar'>" +
+                val verificationBar = "<div class='udf-verification-bar' data-k='skip' contenteditable='false'>" +
                         context.getString(R.string.udf_verification_bar, htmlEscape(it)) +
                         "</div>"
                 pagesHtml[lastIdx] = lastPageContent + verificationBar
@@ -530,11 +536,24 @@ object UdfToHtmlConverter {
                 .filter { it > 0 }
         }
 
+        private fun runIndex(el: Element): Int {
+            var index = 0
+            var node = el.previousSibling
+            while (node != null) {
+                if (node.nodeType == Node.ELEMENT_NODE) index++
+                node = node.previousSibling
+            }
+            return index
+        }
+
+        private fun runAttr(el: Element): String = " data-r=\"${runIndex(el)}\""
+
         private fun renderParagraph(
             p: Element,
             dataScope: Map<String, String>? = null
         ): String {
             val style = StringBuilder()
+            val pAttr = " data-p=\"${paragraphIds[p] ?: -1}\""
             when (p.attrOrNull("Alignment")) {
                 "1" -> style.append("text-align:center;")
                 "2" -> style.append("text-align:right;")
@@ -583,6 +602,9 @@ object UdfToHtmlConverter {
                 val marker: String
                 val markerWidth: Double
                 var body: String
+                var markerAttr = ""
+                var contentAttr = ""
+                var markerTail = "<span data-k=\"skip\">&nbsp;</span>"
 
                 if (isNumbered || isBulleted) {
                     val listId = p.attrOrNull("ListId") ?: "default"
@@ -601,6 +623,8 @@ object UdfToHtmlConverter {
                     }
 
                     markerWidth = 25.0
+                    markerAttr = " data-k=\"skip\" contenteditable=\"false\""
+                    markerTail = "&nbsp;"
                     val effectivePadding = (leftIndentAttr - markerWidth).coerceAtLeast(0.0)
 
                     style.setLength(0)
@@ -622,33 +646,34 @@ object UdfToHtmlConverter {
 
                     val inner = StringBuilder()
                     forEachChildElement(p) { child -> inner.append(renderInlineElement(child, dataScope, tabState)) }
-                    body = if (inner.isEmpty()) "&nbsp;" else inner.toString()
+                    body = if (inner.isEmpty()) "<br>" else inner.toString()
                 } else {
                     val split = renderParagraphWithHangingSplit(p, dataScope, tabState)
                     if (split != null) {
                         marker = split.first
+                        contentAttr = split.third
                         val plainMarker = marker.replace(Regex("<[^>]*>"), "").replace("&nbsp;", "").trim()
                         val isIndentOnly = plainMarker.isEmpty()
 
                         markerWidth = if (isIndentOnly) 28.0
                         else if (hangingAttr > 0) hangingAttr
                         else defaultHanging
-                        body = if (split.second.isEmpty()) "&nbsp;" else split.second
+                        body = if (split.second.isEmpty()) "<br>" else split.second
                     } else {
                         val inner = StringBuilder()
                         forEachChildElement(p) { child -> inner.append(renderInlineElement(child, dataScope, tabState)) }
                         var innerStr = inner.toString()
-                        if (innerStr.isEmpty()) innerStr = "&nbsp;"
+                        if (innerStr.isEmpty()) innerStr = "<br>"
                         if (hangingAttr > 0) {
-                            return "<div class=\"udf-paragraph\" style=\"$style padding-left:${hangingAttr}pt; text-indent:-${hangingAttr}pt;\">$innerStr</div>"
+                            return "<div class=\"udf-paragraph\"$pAttr style=\"$style padding-left:${hangingAttr}pt; text-indent:-${hangingAttr}pt;\">$innerStr</div>"
                         }
-                        return "<div class=\"udf-paragraph\" style=\"$style\">$innerStr</div>"
+                        return "<div class=\"udf-paragraph\"$pAttr style=\"$style\">$innerStr</div>"
                     }
                 }
 
-                if (body.isEmpty()) body = "&nbsp;"
+                if (body.isEmpty()) body = "<br>"
                 val gridCols = "minmax(${markerWidth}pt, max-content) 1fr"
-                return "<div class=\"udf-paragraph\" style=\"$style\"><div class=\"udf-list-row\" style=\"grid-template-columns: $gridCols;\"><div class=\"udf-list-marker\">$marker&nbsp;</div><div class=\"udf-list-content\">$body</div></div></div>"
+                return "<div class=\"udf-paragraph\"$pAttr style=\"$style\"><div class=\"udf-list-row\" style=\"grid-template-columns: $gridCols;\"><div class=\"udf-list-marker\"$markerAttr>$marker$markerTail</div><div class=\"udf-list-content\"$contentAttr>$body</div></div></div>"
             }
 
             val innerSb = StringBuilder()
@@ -657,26 +682,27 @@ object UdfToHtmlConverter {
             }
 
             var inner = innerSb.toString()
-            if (inner.isEmpty()) inner = "&nbsp;"
+            if (inner.isEmpty()) inner = "<br>"
 
-            return "<div class=\"udf-paragraph\" style=\"$style\">$inner</div>"
+            return "<div class=\"udf-paragraph\"$pAttr style=\"$style\">$inner</div>"
         }
 
         private class TabState(val tabStops: List<Double>) {
             var tabIndex = 0
             var currentPosPt = 0.0
 
-            fun nextTabHtml(): String {
+            fun nextTabHtml(attr: String, kind: String): String {
                 val html: String
+                val data = "data-k=\"$kind\" contenteditable=\"false\"$attr"
                 if (tabIndex < tabStops.size) {
                     val targetPos = tabStops[tabIndex]
                     val width = (targetPos - currentPosPt).coerceAtLeast(14.0)
                     currentPosPt = targetPos
                     tabIndex++
-                    html = "<span class=\"udf-tab\" style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
+                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
                 } else {
                     currentPosPt += 28.0
-                    html = "<span class=\"udf-tab\">&nbsp;</span>"
+                    html = "<span class=\"udf-tab\" $data>&nbsp;</span>"
                 }
                 return html
             }
@@ -690,15 +716,17 @@ object UdfToHtmlConverter {
             p: Element,
             dataScope: Map<String, String>?,
             tabState: TabState
-        ): Pair<String, String>? {
+        ): Triple<String, String, String>? {
             val before = StringBuilder()
             val after = StringBuilder()
             var splitDone = false
+            var separator = ""
 
             forEachChildElement(p) { child ->
                 if (!splitDone) {
                     if (child.tagName == "tab") {
                         splitDone = true
+                        separator = " data-sepr=\"${runIndex(child)}\" data-sepa=\"1\""
                         return@forEachChildElement
                     }
                     if (child.tagName == "content") {
@@ -711,13 +739,15 @@ object UdfToHtmlConverter {
                             var postStart = tabIndex
                             while (postStart < text.length && (text[postStart] == '\t' || text[postStart] == ' ')) postStart++
                             val postText = text.substring(postStart)
+                            val sep = text.substring(preText.length, postStart)
+                            separator = " data-sepr=\"${runIndex(child)}\" data-sep=\"${htmlEscape(sep)}\""
 
                             if (preText.isNotEmpty()) {
-                                before.append("<span style=\"$styleStr\">${htmlEscape(preText)}</span>")
+                                before.append("<span${runAttr(child)} style=\"$styleStr\">${htmlEscape(preText)}</span>")
                             }
                             if (postText.isNotEmpty()) {
                                 val trimmedPostText = postText.trim('\n', '\r')
-                                after.append("<span style=\"$styleStr\">${htmlEscape(trimmedPostText)}</span>")
+                                after.append("<span${runAttr(child)} style=\"$styleStr\">${htmlEscape(trimmedPostText)}</span>")
                             }
                             splitDone = true
                             return@forEachChildElement
@@ -731,7 +761,7 @@ object UdfToHtmlConverter {
                 }
             }
 
-            return if (splitDone) Pair(before.toString(), after.toString()) else null
+            return if (splitDone) Triple(before.toString(), after.toString(), separator) else null
         }
 
         private fun numberMarker(n: Int, type: String?): String = when (type) {
@@ -795,8 +825,9 @@ object UdfToHtmlConverter {
                 when (el.tagName) {
                     "content" -> renderContentRun(el, tabState)
                     "image" -> renderImage(el)
-                    "tab" -> tabState?.nextTabHtml() ?: "<span class=\"udf-tab\">&nbsp;</span>"
-                    "space" -> htmlEscape(extractText(el)).ifEmpty { "&nbsp;" }
+                    "tab" -> tabState?.nextTabHtml(runAttr(el), "atom")
+                        ?: "<span class=\"udf-tab\" data-k=\"atom\"${runAttr(el)}>&nbsp;</span>"
+                    "space" -> "<span${runAttr(el)}>${htmlEscape(extractText(el)).ifEmpty { "&nbsp;" }}</span>"
                     "field" -> renderFieldRun(el, dataScope, tabState)
                     else -> ""
                 }
@@ -834,7 +865,7 @@ object UdfToHtmlConverter {
             return runStyle.toString()
         }
 
-        private fun renderTextWithTabs(text: String, styleStr: String, tabState: TabState? = null): String {
+        private fun renderTextWithTabs(text: String, styleStr: String, tabState: TabState? = null, attr: String = ""): String {
             if (text.isEmpty()) return ""
             val cleanText = text.trim('\n', '\r')
             if (cleanText.isEmpty()) return ""
@@ -846,7 +877,7 @@ object UdfToHtmlConverter {
             fun flushChunk() {
                 if (chunk.isNotEmpty()) {
                     val str = chunk.toString()
-                    out.append("<span style=\"$styleStr\">${htmlEscape(str)}</span>")
+                    out.append("<span$attr style=\"$styleStr\">${htmlEscape(str)}</span>")
                     tabState?.addTextLength(str.length)
                     chunk.clear()
                 }
@@ -855,7 +886,8 @@ object UdfToHtmlConverter {
             while (i < cleanText.length) {
                 if (cleanText[i] == '\t') {
                     flushChunk()
-                    val tabHtml = tabState?.nextTabHtml() ?: "<span class=\"udf-tab\">&nbsp;</span>"
+                    val tabHtml = tabState?.nextTabHtml(attr, "tab")
+                        ?: "<span class=\"udf-tab\" data-k=\"tab\"$attr>&nbsp;</span>"
                     out.append(tabHtml)
                     i++
                 } else {
@@ -870,7 +902,7 @@ object UdfToHtmlConverter {
         private fun renderContentRun(el: Element, tabState: TabState? = null): String {
             val text = extractText(el)
             if (text.isEmpty() || text == "\u200B") return ""
-            return renderTextWithTabs(text, contentRunStyle(el), tabState)
+            return renderTextWithTabs(text, contentRunStyle(el), tabState, runAttr(el))
         }
 
         private fun renderFieldRun(
@@ -880,23 +912,24 @@ object UdfToHtmlConverter {
         ): String {
             val fieldName = el.attrOrNull("fieldName") ?: el.attrOrNull("name") ?: ""
             val mappedValue = dataScope?.get(fieldName) ?: dataMap[fieldName]
+            fun fieldAttr(shown: String) = "${runAttr(el)} data-o=\"${htmlEscape(shown)}\""
             if (!mappedValue.isNullOrEmpty() && mappedValue != fieldName) {
-                return renderTextWithTabs(mappedValue, contentRunStyle(el), tabState)
+                return renderTextWithTabs(mappedValue, contentRunStyle(el), tabState, fieldAttr(mappedValue))
             }
             val valueAttr = el.attrOrNull("value")
             if (!valueAttr.isNullOrEmpty() && valueAttr != fieldName) {
-                return renderTextWithTabs(valueAttr, contentRunStyle(el), tabState)
+                return renderTextWithTabs(valueAttr, contentRunStyle(el), tabState, fieldAttr(valueAttr))
             }
             val defaultAttr = el.attrOrNull("default")
             if (!defaultAttr.isNullOrEmpty() && defaultAttr != fieldName) {
-                return renderTextWithTabs(defaultAttr, contentRunStyle(el), tabState)
+                return renderTextWithTabs(defaultAttr, contentRunStyle(el), tabState, fieldAttr(defaultAttr))
             }
             val poolText = extractText(el)
             if (poolText.isNotEmpty() && poolText != "\u200B" && poolText != fieldName) {
-                return renderTextWithTabs(poolText, contentRunStyle(el), tabState)
+                return renderTextWithTabs(poolText, contentRunStyle(el), tabState, fieldAttr(poolText))
             }
             val fallback = valueAttr ?: defaultAttr ?: mappedValue ?: poolText.takeIf { it.isNotEmpty() } ?: "[$fieldName]"
-            return renderTextWithTabs(fallback, contentRunStyle(el), tabState)
+            return renderTextWithTabs(fallback, contentRunStyle(el), tabState, fieldAttr(fallback))
         }
 
         private fun renderImage(el: Element): String {
@@ -908,7 +941,7 @@ object UdfToHtmlConverter {
             val style = StringBuilder()
             width?.let { style.append("width:${it}pt;") }
             height?.let { style.append("height:${it}pt;") }
-            return "<img class=\"udf-image\" style=\"$style\" src=\"data:image/*;base64,$data\" />"
+            return "<img class=\"udf-image\" data-k=\"atom\"${runAttr(el)} style=\"$style\" src=\"data:image/*;base64,$data\" />"
         }
 
         private fun calculateCellWidthPercentages(cells: List<Element>, spans: List<Double>): List<Double> {
@@ -1140,5 +1173,402 @@ object UdfToHtmlConverter {
             }
         }
         return sb.toString().trim()
+    }
+
+    fun updateUdfFile(file: File, updatedHtml: String): Boolean {
+        return try {
+            val tempFile = File(file.parentFile, "${file.name}.tmp")
+            ZipFile(file).use { zip ->
+                java.util.zip.ZipOutputStream(tempFile.outputStream()).use { zos ->
+                    val entries = zip.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        val entryName = entry.name.substringAfterLast('/')
+
+                        if (entryName.equals("sign.sgn", ignoreCase = true)) {
+                            continue
+                        }
+
+                        if (entryName.equals("content.xml", ignoreCase = true)) {
+                            val originalXml = zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+                            val updatedXml = updateContentXmlWithHtml(originalXml, updatedHtml)
+
+                            val newEntry = java.util.zip.ZipEntry(entry.name)
+                            zos.putNextEntry(newEntry)
+                            zos.write(updatedXml.toByteArray(Charsets.UTF_8))
+                            zos.closeEntry()
+                            continue
+                        }
+
+                        val newEntry = java.util.zip.ZipEntry(entry.name)
+                        zos.putNextEntry(newEntry)
+                        zip.getInputStream(entry).use { input -> input.copyTo(zos) }
+                        zos.closeEntry()
+                    }
+                }
+            }
+            if (tempFile.exists() && tempFile.length() > 0) {
+                if (file.exists()) file.delete()
+                val success = tempFile.renameTo(file) || run {
+                    tempFile.copyTo(file, overwrite = true)
+                    tempFile.delete()
+                    true
+                }
+                success
+            } else {
+                tempFile.delete()
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    private fun updateContentXmlWithHtml(originalXml: String, updatedHtml: String): String {
+        return try {
+            val cleanText = android.text.Html.fromHtml(updatedHtml, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+            val contentPattern = Regex("""<content>[\s\S]*?</content>""", RegexOption.IGNORE_CASE)
+            val escapedText = cleanText.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            if (contentPattern.containsMatchIn(originalXml)) {
+                contentPattern.replace(originalXml, "<content>$escapedText</content>")
+            } else {
+                originalXml
+            }
+        } catch (_: Exception) {
+            originalXml
+        }
+    }
+
+    val EDITED_BLOCKS_SCRIPT = """
+        (function () {
+            var blocks = [], cur = null, lastP = -1;
+            function start(p) { cur = { p: p, s: [], sep: false }; blocks.push(cur); }
+            function add(r, t, a, o) {
+                if (!cur) start(lastP);
+                cur.s.push({ r: r, t: t, a: a, o: o });
+            }
+            function isLast(n) {
+                while (n && !(n.getAttribute && n.getAttribute('data-p') !== null)) {
+                    if (n.nextSibling) return false;
+                    n = n.parentNode;
+                }
+                return true;
+            }
+            function walk(n, r, o, inside) {
+                if (n.nodeType === 3) {
+                    var t = n.nodeValue.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
+                    if (!inside && !t.trim()) return;
+                    if (t.charAt(t.length - 1) === '\n' && isLast(n)) t = t.slice(0, -1);
+                    var parts = t.split('\n');
+                    for (var i = 0; i < parts.length; i++) {
+                        if (i > 0) start(cur ? cur.p : lastP);
+                        if (parts[i]) add(r, parts[i], false, o);
+                    }
+                    return;
+                }
+                if (n.nodeType !== 1) return;
+                var tag = n.tagName, kind = n.getAttribute('data-k'), cls = n.classList;
+                if (kind === 'skip' || tag === 'STYLE' || tag === 'SCRIPT') return;
+                if (tag === 'BR') {
+                    if (!isLast(n)) start(cur ? cur.p : lastP);
+                    return;
+                }
+                if (n.getAttribute('data-r') !== null) {
+                    r = parseInt(n.getAttribute('data-r'), 10);
+                    o = n.getAttribute('data-o');
+                }
+                if (kind === 'tab') {
+                    add(r, n.textContent.replace('\u00a0', '\t'), false, o);
+                    return;
+                }
+                if (kind === 'atom') {
+                    add(r, '', true, null);
+                    return;
+                }
+                var p = n.getAttribute('data-p');
+                var container = cls.contains('udf-page') || cls.contains('udf-header') ||
+                    cls.contains('udf-footer') || /^(TABLE|TBODY|TR|TD)$/.test(tag);
+                if (p !== null) {
+                    lastP = parseInt(p, 10);
+                    start(lastP);
+                    inside = true;
+                } else if (container) {
+                    cur = null;
+                    inside = false;
+                } else if (tag === 'DIV' || tag === 'P') {
+                    var structural = cls.contains('udf-list-row') || cls.contains('udf-list-marker') ||
+                        (cls.contains('udf-list-content') &&
+                            !(n.previousElementSibling && n.previousElementSibling.classList.contains('udf-list-content')));
+                    if (!inside) {
+                        start(lastP);
+                        inside = true;
+                        p = lastP;
+                    } else if (!structural && cur && cur.s.length) {
+                        start(cur.p);
+                    }
+                }
+                var sr = n.getAttribute('data-sepr');
+                if (sr !== null && cur && !cur.sep) {
+                    cur.sep = true;
+                    var atom = n.getAttribute('data-sepa') !== null;
+                    add(parseInt(sr, 10), atom ? '' : n.getAttribute('data-sep'), atom, null);
+                }
+                for (var c = n.firstChild; c; c = c.nextSibling) walk(c, r, o, inside);
+                if (p !== null || container) cur = null;
+            }
+            walk(document.body, -1, null, false);
+            return blocks;
+        })();
+    """.trimIndent()
+
+    fun updateUdfFileWithBlocks(file: File, blocksJson: String): Boolean {
+        return try {
+            val originalXml = ZipFile(file).use { zip ->
+                val contentEntry = zip.entries().asSequence().firstOrNull {
+                    !it.isDirectory && it.name.substringAfterLast('/').equals("content.xml", ignoreCase = true)
+                } ?: return false
+                zip.getInputStream(contentEntry).use { it.readBytes().toString(Charsets.UTF_8) }
+            }
+
+            val updatedXml = updateXmlWithBlocks(originalXml, org.json.JSONArray(blocksJson))
+
+            val tempFile = File(file.parentFile, "${file.name}.tmp")
+            ZipFile(file).use { zip ->
+                java.util.zip.ZipOutputStream(tempFile.outputStream()).use { zos ->
+                    val entries = zip.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        val entryName = entry.name.substringAfterLast('/')
+
+                        if (entryName.equals("sign.sgn", ignoreCase = true)) {
+                            continue
+                        }
+
+                        zos.putNextEntry(java.util.zip.ZipEntry(entry.name))
+                        if (entryName.equals("content.xml", ignoreCase = true)) {
+                            zos.write(updatedXml.toByteArray(Charsets.UTF_8))
+                        } else {
+                            zip.getInputStream(entry).use { input -> input.copyTo(zos) }
+                        }
+                        zos.closeEntry()
+                    }
+                }
+            }
+            if (tempFile.exists() && tempFile.length() > 0) {
+                if (file.exists()) file.delete()
+                tempFile.renameTo(file) || run {
+                    tempFile.copyTo(file, overwrite = true)
+                    tempFile.delete()
+                    true
+                }
+            } else {
+                tempFile.delete()
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    private fun updateXmlWithBlocks(originalXml: String, blocks: org.json.JSONArray): String {
+        val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        val doc = builder.parse(originalXml.byteInputStream(Charsets.UTF_8))
+        val root = doc.documentElement
+
+        var contentNode: Element? = null
+        var elementsNode: Element? = null
+        forEachChildElement(root) { child ->
+            if (child.tagName == "content") contentNode = child
+            if (child.tagName == "elements") elementsNode = child
+        }
+        val content = contentNode ?: throw IllegalStateException("content")
+        val elements = elementsNode ?: throw IllegalStateException("elements")
+        val pool = content.textContent
+
+        val nodeList = elements.getElementsByTagName("paragraph")
+        val paragraphs = (0 until nodeList.length).map { nodeList.item(it) as Element }
+        val templates = paragraphs.map { it.cloneNode(true) as Element }
+        require(paragraphs.isNotEmpty() && blocks.length() > 0)
+
+        val newTexts = java.util.IdentityHashMap<Element, String>()
+        val used = mutableSetOf<Int>()
+        var previous: Element? = null
+
+        for (i in 0 until blocks.length()) {
+            val block = blocks.getJSONObject(i)
+            val index = block.getInt("p").coerceIn(0, paragraphs.size - 1)
+            val original = paragraphs[index]
+            if (isDataRowParagraph(original)) {
+                used.add(index)
+                previous = original
+                continue
+            }
+            val target: Element
+            if (used.add(index)) {
+                target = original
+            } else {
+                target = templates[index].cloneNode(true) as Element
+                val anchor = previous ?: original
+                anchor.parentNode.insertBefore(target, anchor.nextSibling)
+            }
+            fillParagraph(doc, target, templates[index], block.getJSONArray("s"), pool, newTexts)
+            previous = target
+        }
+
+        paragraphs.forEachIndexed { index, para ->
+            if (index in used || isDataRowParagraph(para) || !isRendered(para, elements)) return@forEachIndexed
+            val parent = para.parentNode as Element
+            var siblings = 0
+            forEachChildElement(parent) { if (it.tagName == "paragraph") siblings++ }
+            if (parent.tagName == "cell" && siblings <= 1) {
+                fillParagraph(doc, para, templates[index], org.json.JSONArray(), pool, newTexts)
+            } else {
+                parent.removeChild(para)
+            }
+        }
+
+        val newPool = StringBuilder()
+        var originalEnd = 0
+        templates.forEach { template ->
+            forEachChildElement(template) { run ->
+                val start = run.getAttribute("startOffset").toIntOrNull() ?: return@forEachChildElement
+                val length = run.getAttribute("length").toIntOrNull() ?: return@forEachChildElement
+                originalEnd = maxOf(originalEnd, start + length)
+            }
+        }
+        val all = elements.getElementsByTagName("*")
+        for (i in 0 until all.length) {
+            val el = all.item(i) as Element
+            if (!el.hasAttribute("startOffset")) continue
+            val text = newTexts[el] ?: poolSlice(pool, el)
+            el.setAttribute("startOffset", newPool.length.toString())
+            el.setAttribute("length", text.length.toString())
+            newPool.append(text)
+        }
+        if (originalEnd < pool.length) newPool.append(pool.substring(originalEnd.coerceAtLeast(0)))
+        content.textContent = newPool.toString()
+
+        val transformer = javax.xml.transform.TransformerFactory.newInstance().newTransformer()
+        transformer.setOutputProperty(javax.xml.transform.OutputKeys.ENCODING, "UTF-8")
+        transformer.setOutputProperty(javax.xml.transform.OutputKeys.INDENT, "no")
+        val writer = java.io.StringWriter()
+        transformer.transform(javax.xml.transform.dom.DOMSource(doc), javax.xml.transform.stream.StreamResult(writer))
+
+        val safeText = newPool.toString().replace("]]>", "]]]]><![CDATA[>")
+        return Regex("""<content>[\s\S]*?</content>""")
+            .replace(writer.toString()) { "<content><![CDATA[$safeText]]></content>" }
+    }
+
+    private fun poolSlice(pool: String, el: Element): String {
+        val start = el.getAttribute("startOffset").toIntOrNull() ?: return ""
+        val length = el.getAttribute("length").toIntOrNull() ?: return ""
+        if (start < 0 || length <= 0 || start >= pool.length) return ""
+        return pool.substring(start, (start + length).coerceAtMost(pool.length))
+    }
+
+    private fun isDataRowParagraph(paragraph: Element): Boolean {
+        var node: Node? = paragraph.parentNode
+        while (node is Element) {
+            if (node.tagName == "row" && node.getAttribute("rowType") == "dataRow") return true
+            node = node.parentNode
+        }
+        return false
+    }
+
+    private fun isRendered(paragraph: Element, elements: Element): Boolean {
+        val containers = setOf("header", "footer", "page-break", "table", "row", "cell")
+        var node: Node? = paragraph.parentNode
+        while (node is Element && node !== elements) {
+            if (node.tagName !in containers) return false
+            node = node.parentNode
+        }
+        return true
+    }
+
+    private fun fillParagraph(
+        doc: org.w3c.dom.Document,
+        target: Element,
+        template: Element,
+        segments: org.json.JSONArray,
+        pool: String,
+        newTexts: MutableMap<Element, String>
+    ) {
+        val sources = mutableListOf<Element>()
+        forEachChildElement(template) { sources.add(it) }
+        val defaultSource = sources.firstOrNull { it.tagName == "content" }
+
+        while (target.firstChild != null) target.removeChild(target.firstChild)
+
+        fun textRun(source: Element?): Element {
+            val run = doc.createElement("content")
+            if (source != null) {
+                val attributes = source.attributes
+                val skipped = setOf("startOffset", "length", "fieldName", "name", "value", "default")
+                for (i in 0 until attributes.length) {
+                    val attribute = attributes.item(i)
+                    if (attribute.nodeName !in skipped) run.setAttribute(attribute.nodeName, attribute.nodeValue)
+                }
+            }
+            run.setAttribute("startOffset", "0")
+            run.setAttribute("length", "0")
+            return run
+        }
+
+        var lastRun: Element? = null
+        var lastSource: Element? = null
+
+        fun appendText(source: Element?, text: String) {
+            if (text.isEmpty()) return
+            val current = lastRun
+            if (current != null && source === lastSource) {
+                newTexts[current] = newTexts[current].orEmpty() + text
+                return
+            }
+            val run = textRun(source)
+            target.appendChild(run)
+            newTexts[run] = text
+            lastRun = run
+            lastSource = source
+        }
+
+        fun appendCopy(source: Element) {
+            val copy = source.cloneNode(true) as Element
+            target.appendChild(copy)
+            newTexts[copy] = poolSlice(pool, source)
+            lastRun = null
+            lastSource = null
+        }
+
+        var previousSource = defaultSource
+        for (i in 0 until segments.length()) {
+            val segment = segments.getJSONObject(i)
+            val source = sources.getOrNull(segment.optInt("r", -1))
+            val text = segment.optString("t")
+            if (segment.optBoolean("a")) {
+                if (source != null) appendCopy(source)
+                continue
+            }
+            when (source?.tagName) {
+                null -> appendText(previousSource, text)
+                "content" -> {
+                    appendText(source, text)
+                    previousSource = source
+                }
+                "field" -> {
+                    if (!segment.isNull("o") && segment.optString("o") == text) appendCopy(source)
+                    else appendText(source, text)
+                }
+                else -> appendText(previousSource, text)
+            }
+        }
+
+        val tail = lastRun
+        if (tail != null) {
+            newTexts[tail] = newTexts[tail].orEmpty() + "\n"
+        } else {
+            appendText(defaultSource, "\n")
+        }
     }
 }
