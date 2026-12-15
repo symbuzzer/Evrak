@@ -399,7 +399,7 @@ private fun DocumentViewerContent(
             )
         }
         isUdf -> {
-            UdfToPdfLoader(
+            UdfEditor(
                 filePath = filePath,
                 displayName = displayName,
                 onBackClick = onBack,
