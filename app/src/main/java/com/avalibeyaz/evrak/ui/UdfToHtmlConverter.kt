@@ -553,7 +553,15 @@ object UdfToHtmlConverter {
             dataScope: Map<String, String>? = null
         ): String {
             val style = StringBuilder()
-            val pAttr = " data-p=\"${paragraphIds[p] ?: -1}\""
+            val listType = when {
+                p.attrOrNull("Numbered")?.toBoolean() == true -> "num"
+                p.attrOrNull("Bulleted")?.toBoolean() == true -> "bul"
+                else -> "none"
+            }
+            val listStyle = if (listType == "num") p.attrOrNull("NumberType") else p.attrOrNull("BulletType")
+            val pAttr = " data-p=\"${paragraphIds[p] ?: -1}\" data-lt=\"$listType\"" +
+                    " data-ls=\"${htmlEscape(listStyle ?: "")}\" data-lid=\"${htmlEscape(p.attrOrNull("ListId") ?: "")}\"" +
+                    " data-li=\"${p.attrOrNull("LeftIndent")?.toDoubleOrNull() ?: 0.0}\""
             when (p.attrOrNull("Alignment")) {
                 "1" -> style.append("text-align:center;")
                 "2" -> style.append("text-align:right;")
@@ -766,6 +774,7 @@ object UdfToHtmlConverter {
 
         private fun numberMarker(n: Int, type: String?): String = when (type) {
             "NUMBER_TYPE_NUMBER_PARENTHESIS" -> "$n)"
+            "NUMBER_TYPE_NUMBER_TRE" -> "$n-"
             "NUMBER_TYPE_CHAR_SMALL_DOT" -> "${toAlpha(n, false)}."
             "NUMBER_TYPE_CHAR_SMALL_PARENTHESIS" -> "${toAlpha(n, false)})"
             "NUMBER_TYPE_CHAR_BIG_DOT" -> "${toAlpha(n, true)}."
@@ -778,6 +787,7 @@ object UdfToHtmlConverter {
         }
 
         private fun bulletMarker(type: String?): String = when (type) {
+            "BULLET_TYPE_ELLIPSE" -> "\u25CF"
             "BULLET_TYPE_RECTANGLE" -> "\u25A0"
             "BULLET_TYPE_ARROW" -> "\u27A4"
             "BULLET_TYPE_DIAMOND" -> "\u25C6"
@@ -1243,10 +1253,24 @@ object UdfToHtmlConverter {
     val EDITED_BLOCKS_SCRIPT = """
         (function () {
             var blocks = [], cur = null, lastP = -1;
-            function start(p) { cur = { p: p, s: [], sep: false }; blocks.push(cur); }
-            function add(r, t, a, o) {
+            function start(p, m) {
+                m = m || (cur && cur.m) || {};
+                cur = { p: p, s: [], sep: false, m: m };
+                blocks.push(cur);
+            }
+            function add(r, t, a, o, node) {
                 if (!cur) start(lastP);
-                cur.s.push({ r: r, t: t, a: a, o: o });
+                var s = { r: r, t: t, a: a, o: o };
+                if (node) {
+                    var cs = getComputedStyle(node), u = false;
+                    s.b = cs.fontWeight === 'bold' || parseInt(cs.fontWeight, 10) >= 600;
+                    s.i = cs.fontStyle === 'italic';
+                    for (var x = node; x && x.getAttribute('data-p') === null && x !== document.body; x = x.parentNode) {
+                        if (getComputedStyle(x).textDecorationLine.indexOf('underline') >= 0) u = true;
+                    }
+                    s.u = u;
+                }
+                cur.s.push(s);
             }
             function isLast(n) {
                 while (n && !(n.getAttribute && n.getAttribute('data-p') !== null)) {
@@ -1263,7 +1287,7 @@ object UdfToHtmlConverter {
                     var parts = t.split('\n');
                     for (var i = 0; i < parts.length; i++) {
                         if (i > 0) start(cur ? cur.p : lastP);
-                        if (parts[i]) add(r, parts[i], false, o);
+                        if (parts[i]) add(r, parts[i], false, o, n.parentNode);
                     }
                     return;
                 }
@@ -1291,7 +1315,13 @@ object UdfToHtmlConverter {
                     cls.contains('udf-footer') || /^(TABLE|TBODY|TR|TD)$/.test(tag);
                 if (p !== null) {
                     lastP = parseInt(p, 10);
-                    start(lastP);
+                    start(lastP, {
+                        al: n.getAttribute('data-al'),
+                        lt: n.getAttribute('data-nlt'),
+                        ls: n.getAttribute('data-ls'),
+                        lid: n.getAttribute('data-lid'),
+                        li: n.getAttribute('data-nli')
+                    });
                     inside = true;
                 } else if (container) {
                     cur = null;
@@ -1319,6 +1349,271 @@ object UdfToHtmlConverter {
             }
             walk(document.body, -1, null, false);
             return blocks;
+        })();
+    """.trimIndent()
+
+    val EDITOR_SCRIPT = """
+        (function () {
+            if (window.udfCmd) return;
+            var style = document.createElement('style');
+            style.textContent = 'html{height:auto!important}body{display:block!important;min-height:0!important;padding-bottom:50vh!important}.udf-page{outline:none;white-space:pre-wrap;tab-size:36pt}';
+            document.head.appendChild(style);
+            document.querySelectorAll('.udf-page').forEach(function (page) { page.contentEditable = 'true'; });
+            document.querySelectorAll('.udf-verification-bar').forEach(function (bar) { bar.contentEditable = 'false'; });
+            var saved = null;
+            document.addEventListener('selectionchange', function () {
+                var s = window.getSelection();
+                if (s.rangeCount) saved = s.getRangeAt(0).cloneRange();
+            });
+            function hostOf(node) {
+                var el = node.nodeType === 1 ? node : node.parentElement;
+                return el ? el.closest('.udf-page') : null;
+            }
+            function restore() {
+                var page = (saved && hostOf(saved.startContainer)) || document.querySelector('.udf-page');
+                if (!page) return false;
+                if (document.activeElement !== page) page.focus({ preventScroll: true });
+                var s = window.getSelection();
+                if (!saved || !hostOf(saved.startContainer)) {
+                    saved = document.createRange();
+                    saved.selectNodeContents(page.querySelector('[data-p]') || page);
+                    saved.collapse(true);
+                } else if (s.rangeCount && hostOf(s.anchorNode)) {
+                    return true;
+                }
+                s.removeAllRanges();
+                s.addRange(saved);
+                return true;
+            }
+            function keepSelection(action) {
+                var r = saved.cloneRange();
+                var sc = r.startContainer, so = r.startOffset, ec = r.endContainer, eo = r.endOffset;
+                action();
+                if (!sc.isConnected || !ec.isConnected) return;
+                var s = window.getSelection(), n = document.createRange();
+                try {
+                    n.setStart(sc, so);
+                    n.setEnd(ec, eo);
+                } catch (e) {
+                    n.selectNodeContents(sc.querySelector('.udf-list-content') || sc);
+                    n.collapse(false);
+                }
+                s.removeAllRanges();
+                s.addRange(n);
+                saved = n.cloneRange();
+            }
+            function caretRect() {
+                var s = window.getSelection();
+                if (!s.rangeCount || !hostOf(s.focusNode)) return null;
+                var r = document.createRange();
+                r.setStart(s.focusNode, s.focusOffset);
+                r.collapse(true);
+                var rects = r.getClientRects();
+                if (rects.length) return rects[0];
+                var node = s.focusNode, offset = s.focusOffset;
+                if (node.nodeType === 1) {
+                    var child = node.childNodes[offset] || node.childNodes[offset - 1];
+                    if (child && child.nodeType === 1) return child.getBoundingClientRect();
+                    if (child) {
+                        r.selectNodeContents(child);
+                        r.collapse(child === node.childNodes[offset]);
+                        if (r.getClientRects().length) return r.getClientRects()[0];
+                    }
+                }
+                return (node.nodeType === 1 ? node : node.parentElement).getBoundingClientRect();
+            }
+            function reveal() {
+                var rect = caretRect();
+                if (!rect || !window.UdfBridge) return;
+                var root = document.documentElement;
+                UdfBridge.onCaret(rect.left + window.scrollX, rect.top + window.scrollY, rect.bottom + window.scrollY,
+                    root.scrollWidth, root.scrollHeight);
+            }
+            function report() {
+                var s = window.getSelection();
+                if (!window.UdfBridge || !s.rangeCount || !hostOf(s.anchorNode)) return;
+                var el = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement;
+                var p = el.closest('[data-p]');
+                var align = p ? getComputedStyle(p).textAlign : '';
+                UdfBridge.onState(JSON.stringify({
+                    b: document.queryCommandState('bold'),
+                    i: document.queryCommandState('italic'),
+                    u: document.queryCommandState('underline'),
+                    al: align === 'center' ? 1 : align === 'right' ? 2 : align === 'justify' ? 3 : 0,
+                    lt: p ? p.getAttribute('data-lt') : 'none',
+                    ls: p ? p.getAttribute('data-ls') : ''
+                }));
+            }
+            function follow() {
+                requestAnimationFrame(function () {
+                    reveal();
+                    report();
+                });
+            }
+            window.udfReveal = follow;
+            document.addEventListener('selectionchange', report);
+            document.addEventListener('input', follow);
+            document.addEventListener('keyup', follow);
+            function selected() {
+                return Array.prototype.filter.call(document.querySelectorAll('[data-p]'), function (p) {
+                    return saved.intersectsNode(p);
+                });
+            }
+            function insertTab() {
+                var s = window.getSelection();
+                if (!s.rangeCount) return;
+                var range = s.getRangeAt(0);
+                range.deleteContents();
+                var tab = document.createTextNode('\t');
+                range.insertNode(tab);
+                range.setStart(tab, 1);
+                range.collapse(true);
+                s.removeAllRanges();
+                s.addRange(range);
+                saved = range.cloneRange();
+                follow();
+            }
+            function alpha(n) {
+                var s = '';
+                while (n > 0) { s = String.fromCharCode(97 + (n - 1) % 26) + s; n = Math.floor((n - 1) / 26); }
+                return s;
+            }
+            function roman(n) {
+                var t = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']], s = '';
+                t.forEach(function (x) { while (n >= x[0]) { s += x[1]; n -= x[0]; } });
+                return s;
+            }
+            function marker(p, n) {
+                var type = p.getAttribute('data-ls') || '';
+                if (p.getAttribute('data-lt') === 'bul') {
+                    if (type === 'BULLET_TYPE_RECTANGLE') return '\u25A0';
+                    if (type === 'BULLET_TYPE_RECTANGLE_D') return '\u25A1';
+                    return type === 'BULLET_TYPE_ELLIPSE' ? '\u25CF' : '\u2022';
+                }
+                var v = String(n);
+                if (type.indexOf('CHAR_SMALL') >= 0) v = alpha(n);
+                if (type.indexOf('CHAR_BIG') >= 0) v = alpha(n).toUpperCase();
+                if (type.indexOf('ROMAN_SMALL') >= 0) v = roman(n).toLowerCase();
+                if (type.indexOf('ROMAN_BIG') >= 0) v = roman(n);
+                return v + (type.indexOf('PARENTHESIS') >= 0 ? ')' : type.indexOf('TRE') >= 0 ? '-' : '.');
+            }
+            function renumber() {
+                var counts = {};
+                document.querySelectorAll('[data-p]').forEach(function (p) {
+                    var lt = p.getAttribute('data-lt'), el = p.querySelector('.udf-list-marker[data-k="skip"]');
+                    if (lt === 'none' || !el) return;
+                    var id = p.getAttribute('data-lid');
+                    counts[id] = (counts[id] || 0) + 1;
+                    el.textContent = marker(p, counts[id]) + '\u00a0';
+                });
+            }
+            function move(from, to) { while (from.firstChild) to.appendChild(from.firstChild); }
+            function div(cls) { var d = document.createElement('div'); d.className = cls; return d; }
+            function unwrap(p) {
+                var row = p.querySelector('.udf-list-row');
+                if (!row) return;
+                var m = row.querySelector('.udf-list-marker'), body = row.querySelector('.udf-list-content');
+                if (m && m.getAttribute('data-k') !== 'skip') {
+                    var skip = m.querySelector('[data-k="skip"]');
+                    if (skip) skip.remove();
+                    move(m, p);
+                    var tab = document.createElement('span');
+                    tab.className = 'udf-tab';
+                    tab.setAttribute('data-k', 'tab');
+                    tab.contentEditable = 'false';
+                    tab.innerHTML = '&nbsp;';
+                    p.appendChild(tab);
+                }
+                if (body) move(body, p);
+                row.remove();
+            }
+            function wrap(p) {
+                unwrap(p);
+                var row = div('udf-list-row'), m = div('udf-list-marker'), body = div('udf-list-content');
+                m.setAttribute('data-k', 'skip');
+                m.contentEditable = 'false';
+                row.style.gridTemplateColumns = 'minmax(25pt, max-content) 1fr';
+                move(p, body);
+                if (!body.firstChild) body.appendChild(document.createElement('br'));
+                row.appendChild(m);
+                row.appendChild(body);
+                p.appendChild(row);
+                p.style.textIndent = '0';
+            }
+            function setIndent(p, value) {
+                p.setAttribute('data-li', value);
+                p.setAttribute('data-nli', value);
+                var list = p.getAttribute('data-lt') !== 'none';
+                p.style.paddingLeft = Math.max(value - (list ? 25 : 0), 0) + 'pt';
+            }
+            function setList(p, type, ls) {
+                var previous = p.previousElementSibling;
+                var join = previous && previous.getAttribute('data-lt') === type && previous.getAttribute('data-ls') === ls;
+                var id = join ? previous.getAttribute('data-lid') : String(Date.now() % 1000000);
+                var was = p.getAttribute('data-lt');
+                p.setAttribute('data-lt', type);
+                p.setAttribute('data-nlt', type);
+                p.setAttribute('data-ls', ls);
+                p.setAttribute('data-lid', id);
+                if (type === 'none') {
+                    unwrap(p);
+                    if (was !== 'none') setIndent(p, 0);
+                } else {
+                    wrap(p);
+                    setIndent(p, Math.max(parseFloat(p.getAttribute('data-li')) || 0, 25));
+                }
+            }
+            document.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Tab') { ev.preventDefault(); insertTab(); }
+            });
+            document.addEventListener('input', function (ev) {
+                if (ev.inputType !== 'insertParagraph') return;
+                document.querySelectorAll('[data-p]').forEach(function (p) {
+                    var parts = p.querySelectorAll('.udf-list-row > .udf-list-content');
+                    var last = p;
+                    for (var i = 1; i < parts.length; i++) {
+                        var copy = p.cloneNode(false);
+                        move(parts[i], copy);
+                        parts[i].remove();
+                        last.after(copy);
+                        last = copy;
+                        if (copy.getAttribute('data-lt') !== 'none') wrap(copy);
+                        var range = document.createRange();
+                        range.selectNodeContents(copy.querySelector('.udf-list-content') || copy);
+                        range.collapse(true);
+                        var s = window.getSelection();
+                        s.removeAllRanges();
+                        s.addRange(range);
+                    }
+                });
+                renumber();
+            });
+            window.udfCmd = function (command, value) {
+                if (!restore()) return;
+                if (command === 'bold' || command === 'italic' || command === 'underline') {
+                    document.execCommand(command);
+                } else if (command === 'tab') {
+                    insertTab();
+                } else {
+                    saved = window.getSelection().getRangeAt(0).cloneRange();
+                    var targets = selected();
+                    keepSelection(function () {
+                        targets.forEach(function (p) {
+                            if (command === 'align') {
+                                p.setAttribute('data-al', value);
+                                p.style.textAlign = ['left', 'center', 'right', 'justify'][value];
+                                p.style.textAlignLast = value === 3 ? 'left' : 'auto';
+                            } else if (command === 'indent') {
+                                setIndent(p, Math.max((parseFloat(p.getAttribute('data-li')) || 0) + value, 0));
+                            } else {
+                                setList(p, value === '' ? 'none' : command, value);
+                            }
+                        });
+                        renumber();
+                    });
+                }
+                follow();
+            };
         })();
     """.trimIndent()
 
@@ -1414,6 +1709,7 @@ object UdfToHtmlConverter {
                 anchor.parentNode.insertBefore(target, anchor.nextSibling)
             }
             fillParagraph(doc, target, templates[index], block.getJSONArray("s"), pool, newTexts)
+            applyParagraphFormat(target, block.optJSONObject("m"))
             previous = target
         }
 
@@ -1459,6 +1755,29 @@ object UdfToHtmlConverter {
         val safeText = newPool.toString().replace("]]>", "]]]]><![CDATA[>")
         return Regex("""<content>[\s\S]*?</content>""")
             .replace(writer.toString()) { "<content><![CDATA[$safeText]]></content>" }
+    }
+
+    private fun applyParagraphFormat(para: Element, format: org.json.JSONObject?) {
+        if (format == null) return
+        fun value(key: String): String? = if (format.isNull(key)) null else format.optString(key)
+
+        value("al")?.let { para.setAttribute("Alignment", it) }
+        value("lt")?.let { type ->
+            val names = mutableListOf("Numbered", "Bulleted", "NumberType", "BulletType", "ListId", "ListLevel", "Hanging", "FirstLineIndent")
+            val attributes = para.attributes
+            for (i in 0 until attributes.length) {
+                val name = attributes.item(i).nodeName
+                if (name.startsWith("SecListTypeLevel")) names.add(name)
+            }
+            names.forEach { para.removeAttribute(it) }
+            if (type != "none") {
+                para.setAttribute(if (type == "num") "Numbered" else "Bulleted", "true")
+                para.setAttribute(if (type == "num") "NumberType" else "BulletType", value("ls") ?: "")
+                para.setAttribute("ListLevel", "1")
+                para.setAttribute("ListId", value("lid") ?: "1")
+            }
+        }
+        value("li")?.let { para.setAttribute("LeftIndent", it) }
     }
 
     private fun poolSlice(pool: String, el: Element): String {
@@ -1518,15 +1837,26 @@ object UdfToHtmlConverter {
 
         var lastRun: Element? = null
         var lastSource: Element? = null
+        var lastFormat = ""
+        var format: org.json.JSONObject? = null
 
         fun appendText(source: Element?, text: String) {
             if (text.isEmpty()) return
             val current = lastRun
-            if (current != null && source === lastSource) {
+            val key = listOf("b", "i", "u").joinToString { format?.optBoolean(it).toString() }
+            if (current != null && source === lastSource && key == lastFormat) {
                 newTexts[current] = newTexts[current].orEmpty() + text
                 return
             }
             val run = textRun(source)
+            format?.let { f ->
+                listOf("b" to "bold", "i" to "italic", "u" to "underline").forEach { (k, name) ->
+                    if (f.has(k)) {
+                        if (f.optBoolean(k)) run.setAttribute(name, "true") else run.removeAttribute(name)
+                    }
+                }
+            }
+            lastFormat = key
             target.appendChild(run)
             newTexts[run] = text
             lastRun = run
@@ -1546,6 +1876,7 @@ object UdfToHtmlConverter {
             val segment = segments.getJSONObject(i)
             val source = sources.getOrNull(segment.optInt("r", -1))
             val text = segment.optString("t")
+            format = if (segment.has("b")) segment else null
             if (segment.optBoolean("a")) {
                 if (source != null) appendCopy(source)
                 continue
@@ -1564,6 +1895,7 @@ object UdfToHtmlConverter {
             }
         }
 
+        format = null
         val tail = lastRun
         if (tail != null) {
             newTexts[tail] = newTexts[tail].orEmpty() + "\n"

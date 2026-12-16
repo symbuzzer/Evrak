@@ -6,6 +6,16 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.webkit.JavascriptInterface
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
+import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,6 +94,7 @@ fun UdfEditor(
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
 
     var isEditMode by remember { mutableStateOf(false) }
+    var formatState by remember { mutableStateOf(UdfFormatState()) }
     var showEditSignatureWarningDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = isFullScreen || isEditMode) {
@@ -162,6 +173,14 @@ fun UdfEditor(
                     context.contentResolver.openOutputStream(it)?.use { output ->
                         File(filePath).inputStream().use { input -> input.copyTo(output) }
                     }
+                    try {
+                        val savedName = context.contentResolver.query(
+                            it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                        if (savedName != null && savedName.endsWith(".udf.udf", ignoreCase = true)) {
+                            DocumentsContract.renameDocument(context.contentResolver, it, udfFileName(savedName))
+                        }
+                    } catch (_: Exception) {}
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context.applicationContext, R.string.save_success, Toast.LENGTH_SHORT).show()
                     }
@@ -623,7 +642,16 @@ fun UdfEditor(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
         ) {
+            if (isEditMode) {
+                UdfFormatToolbar(formatState) { script ->
+                    webViewInstance?.requestFocus()
+                    webViewInstance?.evaluateJavascript(script, null)
+                }
+            }
+
             if (isSearchOpen && !isFullScreen && !isEditMode) {
                 DocumentSearchBar(
                     searchQuery = searchQuery,
@@ -694,7 +722,7 @@ fun UdfEditor(
                                         super.onPageFinished(view, url)
                                         (view as? ObservableWebView)?.notifyScroll()
                                         if (isEditMode) {
-                                            view?.evaluateJavascript("document.body.contentEditable = 'true'; document.designMode = 'on';", null)
+                                            view?.evaluateJavascript(UdfToHtmlConverter.EDITOR_SCRIPT, null)
                                         }
                                     }
 
@@ -735,6 +763,12 @@ fun UdfEditor(
                                         )
                                     }
                                 }
+                                addJavascriptInterface(UdfEditorBridge(this) { formatState = it }, "UdfBridge")
+                                addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                                    if (isEditMode && bottom - top != oldBottom - oldTop && view.hasFocus()) {
+                                        (view as WebView).evaluateJavascript("window.udfReveal && udfReveal()", null)
+                                    }
+                                }
                                 settings.apply {
                                     javaScriptEnabled = isEditMode
                                     loadWithOverviewMode = true
@@ -755,11 +789,6 @@ fun UdfEditor(
                             webView.settings.javaScriptEnabled = isEditMode
                             webView.isFocusable = true
                             webView.isFocusableInTouchMode = true
-                            if (isEditMode) {
-                                webView.evaluateJavascript("document.body.contentEditable = 'true'; document.designMode = 'on';", null)
-                            } else {
-                                webView.evaluateJavascript("document.body.contentEditable = 'false'; document.designMode = 'off';", null)
-                            }
                         },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -794,11 +823,7 @@ fun UdfEditor(
                         val newName = displayName.substringBeforeLast(".") + ".pdf"
                         savePdfLauncher.launch(newName)
                     } else {
-                        if (onSaveClick != null) {
-                            onSaveClick()
-                        } else {
-                            saveUdfLauncher.launch(displayName)
-                        }
+                        saveUdfLauncher.launch(udfFileName(displayName))
                     }
                 } else {
                     scope.launch(Dispatchers.IO) {
@@ -832,15 +857,185 @@ fun UdfEditor(
 }
 
 private fun prepareHtmlForEdit(html: String): String {
-    var result = html
-    result = result.replace(
+    return html.replace(
         Regex("""<meta\s+http-equiv="Content-Security-Policy"[^>]*>""", RegexOption.IGNORE_CASE),
         ""
     )
-    if (!result.contains("contenteditable", ignoreCase = true)) {
-        result = result.replace("<body", "<body contenteditable=\"true\"", ignoreCase = true)
-        result = result.replace("class=\"udf-page\"", "class=\"udf-page\" contenteditable=\"true\"", ignoreCase = true)
-        result = result.replace("class='udf-page'", "class='udf-page' contenteditable='true'", ignoreCase = true)
+}
+
+private data class UdfFormatState(
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val align: Int = 0,
+    val listType: String = "none",
+    val listStyle: String = ""
+)
+
+private class UdfEditorBridge(
+    private val webView: WebView,
+    private val onFormat: (UdfFormatState) -> Unit
+) {
+    @JavascriptInterface
+    fun onState(json: String) {
+        val state = try {
+            val o = org.json.JSONObject(json)
+            UdfFormatState(
+                o.optBoolean("b"), o.optBoolean("i"), o.optBoolean("u"),
+                o.optInt("al"), o.optString("lt"), o.optString("ls")
+            )
+        } catch (_: Exception) {
+            return
+        }
+        webView.post { onFormat(state) }
     }
-    return result
+
+    @Suppress("DEPRECATION")
+    @JavascriptInterface
+    fun onCaret(x: Double, top: Double, bottom: Double, documentWidth: Double, documentHeight: Double) {
+        webView.post {
+            val scale = webView.scale
+            val margin = (24 * webView.resources.displayMetrics.density).toInt()
+            val caretX = (x * scale).toInt()
+            val caretTop = (top * scale).toInt()
+            val caretBottom = (bottom * scale).toInt()
+
+            var targetX = webView.scrollX
+            if (caretX < targetX + margin) targetX = caretX - margin
+            else if (caretX > targetX + webView.width - margin) targetX = caretX - webView.width + margin
+
+            var targetY = webView.scrollY
+            if (caretBottom > targetY + webView.height - margin) targetY = caretBottom - webView.height + margin
+            if (caretTop < targetY + margin) targetY = caretTop - margin
+
+            val maxX = ((documentWidth * scale).toInt() - webView.width).coerceAtLeast(0)
+            val maxY = ((documentHeight * scale).toInt() - webView.height).coerceAtLeast(0)
+            targetX = targetX.coerceIn(0, maxX)
+            targetY = targetY.coerceIn(0, maxY)
+
+            if (targetX != webView.scrollX || targetY != webView.scrollY) {
+                webView.scrollTo(targetX, targetY)
+            }
+        }
+    }
+}
+
+private fun udfFileName(name: String): String {
+    return name.replace(Regex("(\\.udf)+$", RegexOption.IGNORE_CASE), "") + ".udf"
+}
+
+@Composable
+private fun UdfFormatToolbar(state: UdfFormatState, onCommand: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToolbarButton({ onCommand("udfCmd('tab')") }) { Text("Tab") }
+        ToolbarButton({ onCommand("udfCmd('bold')") }, state.bold) { Text("K", fontWeight = FontWeight.Bold) }
+        ToolbarButton({ onCommand("udfCmd('italic')") }, state.italic) { Text("T", fontStyle = FontStyle.Italic) }
+        ToolbarButton({ onCommand("udfCmd('underline')") }, state.underline) { Text("A", textDecoration = TextDecoration.Underline) }
+        for (alignment in 0..3) {
+            ToolbarButton({ onCommand("udfCmd('align', $alignment)") }, state.align == alignment) { AlignmentIcon(alignment) }
+        }
+        ToolbarMenu(
+            label = "1.",
+            selected = if (state.listType == "num") state.listStyle else null,
+            options = listOf(
+                "Yok" to "",
+                "1." to "NUMBER_TYPE_NUMBER_DOT",
+                "1-" to "NUMBER_TYPE_NUMBER_TRE",
+                "1)" to "NUMBER_TYPE_NUMBER_PARENTHESIS",
+                "I." to "NUMBER_TYPE_ROMAN_BIG_DOT",
+                "A." to "NUMBER_TYPE_CHAR_BIG_DOT",
+                "a)" to "NUMBER_TYPE_CHAR_SMALL_PARENTHESIS",
+                "a." to "NUMBER_TYPE_CHAR_SMALL_DOT",
+                "i." to "NUMBER_TYPE_ROMAN_SMALL_DOT"
+            )
+        ) { onCommand("udfCmd('num', '$it')") }
+        ToolbarMenu(
+            label = "●",
+            selected = if (state.listType == "bul") state.listStyle else null,
+            options = listOf(
+                "Yok" to "",
+                "●" to "BULLET_TYPE_ELLIPSE",
+                "■" to "BULLET_TYPE_RECTANGLE",
+                "□" to "BULLET_TYPE_RECTANGLE_D"
+            )
+        ) { onCommand("udfCmd('bul', '$it')") }
+        ToolbarButton({ onCommand("udfCmd('indent', -18)") }) { Text("⇤") }
+        ToolbarButton({ onCommand("udfCmd('indent', 18)") }) { Text("⇥") }
+    }
+}
+
+@Composable
+private fun ToolbarButton(onClick: () -> Unit, selected: Boolean = false, content: @Composable () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        colors = if (selected) {
+            ButtonDefaults.textButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        } else {
+            ButtonDefaults.textButtonColors()
+        },
+        modifier = Modifier.defaultMinSize(minWidth = 44.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ToolbarMenu(
+    label: String,
+    selected: String?,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit
+) {
+    val selectedTitle = options.firstOrNull { it.second == selected }?.first
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ToolbarButton({ expanded = true }, selected != null) { Text("${selectedTitle ?: label} ▾") }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false)
+        ) {
+            options.forEach { (title, value) ->
+                DropdownMenuItem(
+                    text = {
+                        val active = value == (selected ?: "")
+                        Text(
+                            text = if (active) "✓ $title" else title,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlignmentIcon(alignment: Int) {
+    val color = LocalContentColor.current
+    Canvas(modifier = Modifier.size(18.dp)) {
+        for (line in 0..3) {
+            val width = if (alignment == 3 || line % 2 == 0) size.width else size.width * 0.6f
+            val x = when (alignment) {
+                1 -> (size.width - width) / 2
+                2 -> size.width - width
+                else -> 0f
+            }
+            val y = size.height * (line + 0.5f) / 4
+            drawLine(color, Offset(x, y), Offset(x + width, y), strokeWidth = 2.dp.toPx())
+        }
+    }
 }
