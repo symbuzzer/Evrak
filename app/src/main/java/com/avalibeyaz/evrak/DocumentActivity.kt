@@ -69,6 +69,7 @@ class DocumentActivity : AppCompatActivity() {
 
                         val filePathExtra = activeIntent.getStringExtra("file_path") ?: ""
                         val displayNameExtra = activeIntent.getStringExtra("display_name") ?: ""
+                        val editModeExtra = activeIntent.getBooleanExtra("edit_mode", false)
                         val uriExtra: Uri? = activeIntent.documentUri()
 
                         if ((uriExtra != null && isDirectoryUri(uriExtra)) || (filePathExtra.isNotEmpty() && File(filePathExtra).isDirectory)) {
@@ -85,7 +86,7 @@ class DocumentActivity : AppCompatActivity() {
                             viewModel.ensureEvrak(filePathExtra, displayNameExtra) { evrak ->
                                 setDocumentTaskDescription(evrak.name)
                                 isProcessingIntent = false
-                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}") {
+                                navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}?editMode=$editModeExtra") {
                                     popUpTo(navController.graph.startDestinationId) { inclusive = true }
                                 }
                             }
@@ -132,11 +133,15 @@ class DocumentActivity : AppCompatActivity() {
                             )
                         }
                         composable(
-                            route = "viewer/{filePath}/{displayName}?forceText={forceText}",
+                            route = "viewer/{filePath}/{displayName}?forceText={forceText}&editMode={editMode}",
                             arguments = listOf(
                                 navArgument("filePath") { type = NavType.StringType },
                                 navArgument("displayName") { type = NavType.StringType },
                                 navArgument("forceText") {
+                                    type = NavType.BoolType
+                                    defaultValue = false
+                                },
+                                navArgument("editMode") {
                                     type = NavType.BoolType
                                     defaultValue = false
                                 }
@@ -145,6 +150,7 @@ class DocumentActivity : AppCompatActivity() {
                             val filePath = backStackEntry.arguments?.getString("filePath") ?: ""
                             val displayName = backStackEntry.arguments?.getString("displayName") ?: ""
                             val forceText = backStackEntry.arguments?.getBoolean("forceText") ?: false
+                            val editMode = backStackEntry.arguments?.getBoolean("editMode") ?: false
 
                             val onBackSafe = {
                                 val historySavingEnabled = getSharedPreferences("evrak_prefs", android.content.Context.MODE_PRIVATE).getBoolean("history_saving_enabled", true)
@@ -182,6 +188,7 @@ class DocumentActivity : AppCompatActivity() {
                                 filePath = filePath,
                                 displayName = displayName,
                                 forceText = forceText,
+                                editMode = editMode,
                                 onBack = onBackSafe,
                                 onShare = { shareFile(filePath) },
                                 onRename = onRenameSafe,
@@ -279,6 +286,7 @@ private fun DocumentViewerContent(
     filePath: String,
     displayName: String,
     forceText: Boolean,
+    editMode: Boolean = false,
     onBack: () -> Unit,
     onShare: () -> Unit,
     onRename: (String) -> Unit,
@@ -405,7 +413,8 @@ private fun DocumentViewerContent(
                 onBackClick = onBack,
                 onShareClick = onShare,
                 onRenameClick = onRename,
-                onDeleteClick = onDelete
+                onDeleteClick = onDelete,
+                initialEditMode = editMode
             )
         }
         isHtml -> {

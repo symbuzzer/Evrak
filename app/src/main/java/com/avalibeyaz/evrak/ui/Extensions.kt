@@ -116,7 +116,7 @@ fun Context.showOpenedWithEvrakToast() {
     Toast.makeText(applicationContext, getString(R.string.opened_with_evrak), Toast.LENGTH_SHORT).show()
 }
 
-fun openDocumentTask(context: Context, filePath: String, displayName: String) {
+fun openDocumentTask(context: Context, filePath: String, displayName: String, editMode: Boolean = false) {
     val file = File(filePath)
     val uri = Uri.fromFile(file)
     val intent = Intent(context, com.avalibeyaz.evrak.DocumentActivity::class.java).apply {
@@ -125,6 +125,7 @@ fun openDocumentTask(context: Context, filePath: String, displayName: String) {
         putExtra("file_path", filePath)
         putExtra("display_name", displayName)
         putExtra("internal_open", true)
+        putExtra("edit_mode", editMode)
         addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     }
     context.startActivity(intent)

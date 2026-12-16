@@ -146,6 +146,11 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         }
                     )
                 },
+                onNewDocumentCreated = { filePath, displayName ->
+                    viewModel.ensureEvrak(filePath, displayName) { evrak ->
+                        openDocumentTask(context, evrak.path, evrak.name, editMode = true)
+                    }
+                },
                 folderSelectionEnabled = folderSelectionEnabled,
                 onDisableFolderSelection = { viewModel.disableFolderSelection() },
                 selectedFilter = selectedFilter,
@@ -163,11 +168,15 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
             )
         }
         composable(
-            route = "viewer/{filePath}/{displayName}?forceText={forceText}",
+            route = "viewer/{filePath}/{displayName}?forceText={forceText}&editMode={editMode}",
             arguments = listOf(
                 navArgument("filePath") { type = NavType.StringType },
                 navArgument("displayName") { type = NavType.StringType },
                 navArgument("forceText") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+                navArgument("editMode") {
                     type = NavType.BoolType
                     defaultValue = false
                 }
@@ -176,6 +185,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
             val filePath = backStackEntry.arguments?.getString("filePath") ?: ""
             val displayName = backStackEntry.arguments?.getString("displayName") ?: ""
             val forceText = backStackEntry.arguments?.getBoolean("forceText") ?: false
+            val editMode = backStackEntry.arguments?.getBoolean("editMode") ?: false
             val context = androidx.compose.ui.platform.LocalContext.current
 
             val onBackSafe = {
@@ -327,7 +337,8 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         onBackClick = onBackSafe,
                         onShareClick = { shareFile(context, filePath) },
                         onRenameClick = onRenameSafe,
-                        onDeleteClick = onDeleteSafe
+                        onDeleteClick = onDeleteSafe,
+                        initialEditMode = editMode
                     )
                 }
                 isZip || isEyp -> {

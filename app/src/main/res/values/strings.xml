@@ -18,6 +18,10 @@
     <string name="back">Back</string>
     <string name="open_with">Open with</string>
     <string name="open_file">Open file</string>
+    <string name="new_document">New document</string>
+    <string name="create_new_document">Create new document</string>
+    <string name="document_name">Document name</string>
+    <string name="udf_checkbox_label">UDF</string>
     <string name="opened_with_evrak">Opened with Evrak</string>
     <string name="no_other_apps">No other app available to view this file</string>
 

@@ -52,6 +52,7 @@ import androidx.core.content.FileProvider
 import com.avalibeyaz.evrak.R
 import com.avalibeyaz.evrak.EvrakDateFilter
 import com.avalibeyaz.evrak.data.Evrak
+import com.avalibeyaz.evrak.data.evrakCacheDir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -82,7 +83,8 @@ fun MainScreen(
     selectedDateFilter: com.avalibeyaz.evrak.EvrakDateFilter = com.avalibeyaz.evrak.EvrakDateFilter.ALL,
     onDateFilterChange: (com.avalibeyaz.evrak.EvrakDateFilter) -> Unit = {},
     historySavingEnabled: Boolean = true,
-    onHistorySavingChange: (Boolean) -> Unit = {}
+    onHistorySavingChange: (Boolean) -> Unit = {},
+    onNewDocumentCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -98,6 +100,7 @@ fun MainScreen(
     var selectedEvrak by remember { mutableStateOf<Evrak?>(null) }
     var showDeleteConfirm by remember { mutableStateOf<Evrak?>(null) }
     var showRenameDialog by remember { mutableStateOf<Evrak?>(null) }
+    var showNewDocumentDialog by remember { mutableStateOf(false) }
     var isExtracting by remember { mutableStateOf(false) }
     var isConverting by remember { mutableStateOf(false) }
     var conversionMessage by remember { mutableStateOf("") }
@@ -581,6 +584,25 @@ fun MainScreen(
                                 }
                             }
                         } else {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.new_document))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = { showNewDocumentDialog = true }) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = stringResource(id = R.string.new_document),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
@@ -1157,6 +1179,95 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = null }) {
+                    Text(text = stringResource(id = R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showNewDocumentDialog) {
+        val initialText = remember(showNewDocumentDialog) {
+            val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+            "Yeni Belge $timestamp"
+        }
+        var textFieldValue by remember(showNewDocumentDialog) {
+            mutableStateOf(
+                TextFieldValue(
+                    text = initialText,
+                    selection = TextRange(0, initialText.length)
+                )
+            )
+        }
+        val isUdfChecked = true
+        val focusRequester = remember { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+            delay(100)
+            keyboardController?.show()
+        }
+
+        AlertDialog(
+            onDismissRequest = { showNewDocumentDialog = false },
+            title = { Text(text = stringResource(id = R.string.create_new_document)) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = textFieldValue,
+                        onValueChange = { textFieldValue = it },
+                        label = { Text(text = stringResource(id = R.string.document_name)) },
+                        maxLines = 3,
+                        visualTransformation = fileNameVisualTransformation,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = true,
+                            onCheckedChange = null,
+                            enabled = false
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(id = R.string.udf_checkbox_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val documentName = textFieldValue.text.trim()
+                        if (documentName.isNotBlank()) {
+                            if (isUdfChecked) {
+                                val finalFileName = if (documentName.endsWith(".udf", ignoreCase = true)) {
+                                    documentName
+                                } else {
+                                    "$documentName.udf"
+                                }
+                                val cacheDir = context.evrakCacheDir()
+                                val targetFile = File(cacheDir, finalFileName)
+                                if (UdfToHtmlConverter.createEmptyUdfFile(targetFile)) {
+                                    onNewDocumentCreated(targetFile.absolutePath, finalFileName)
+                                }
+                            }
+                        }
+                        showNewDocumentDialog = false
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewDocumentDialog = false }) {
                     Text(text = stringResource(id = R.string.cancel))
                 }
             }

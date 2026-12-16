@@ -1667,6 +1667,44 @@ object UdfToHtmlConverter {
         }
     }
 
+    fun createEmptyUdfFile(file: File): Boolean {
+        return try {
+            val xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+<template>
+    <properties>
+        <pageWidth>595.28</pageWidth>
+        <pageHeight>841.89</pageHeight>
+        <topMargin>56.7</topMargin>
+        <bottomMargin>56.7</bottomMargin>
+        <leftMargin>56.7</leftMargin>
+        <rightMargin>56.7</rightMargin>
+    </properties>
+    <content><![CDATA[]]></content>
+    <styles>
+        <style name="default" family="paragraph">
+            <property name="font-family" value="Liberation Serif"/>
+            <property name="font-size" value="12"/>
+        </style>
+    </styles>
+    <elements>
+        <paragraph Alignment="0">
+            <content startOffset="0" length="0"/>
+        </paragraph>
+    </elements>
+</template>"""
+            file.parentFile?.mkdirs()
+            java.util.zip.ZipOutputStream(file.outputStream()).use { zos ->
+                zos.putNextEntry(java.util.zip.ZipEntry("content.xml"))
+                zos.write(xmlContent.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     private fun updateXmlWithBlocks(originalXml: String, blocks: org.json.JSONArray): String {
         val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         val doc = builder.parse(originalXml.byteInputStream(Charsets.UTF_8))

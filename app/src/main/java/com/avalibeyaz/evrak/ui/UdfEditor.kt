@@ -65,7 +65,8 @@ fun UdfEditor(
     onShareClick: () -> Unit,
     onSaveClick: (() -> Unit)? = null,
     onRenameClick: (String) -> Unit = {},
-    onDeleteClick: (() -> Unit)? = null
+    onDeleteClick: (() -> Unit)? = null,
+    initialEditMode: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -93,7 +94,7 @@ fun UdfEditor(
     var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
 
-    var isEditMode by remember { mutableStateOf(false) }
+    var isEditMode by remember { mutableStateOf(initialEditMode) }
     var formatState by remember { mutableStateOf(UdfFormatState()) }
     var showEditSignatureWarningDialog by remember { mutableStateOf(false) }
 
@@ -232,7 +233,7 @@ fun UdfEditor(
         }
     }
 
-    LaunchedEffect(isEditMode) {
+    LaunchedEffect(isEditMode, htmlContent) {
         if (htmlContent != null && webViewInstance != null) {
             val htmlToLoad = if (isEditMode) prepareHtmlForEdit(htmlContent!!) else htmlContent!!
             webViewInstance?.settings?.javaScriptEnabled = isEditMode
