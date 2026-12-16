@@ -362,15 +362,7 @@ fun UdfEditor(
                                 state = rememberTooltipState()
                             ) {
                                 IconButton(onClick = {
-                                    if (hasSignature) {
-                                        showSignatureDialog = true
-                                    } else {
-                                        Toast.makeText(
-                                            context.applicationContext,
-                                            R.string.document_not_signed,
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                    showSignatureDialog = true
                                 }) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_e_signature),
@@ -590,13 +582,13 @@ fun UdfEditor(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = Icons.Default.Close,
                                     contentDescription = null,
-                                    tint = Color(0xFF2E7D32),
+                                    tint = Color(0xFFD32F2F),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "ALİ BEYAZ",
+                                    text = stringResource(id = R.string.no_e_signature_found),
                                     style = MaterialTheme.typography.bodyLarge
                                 )
                             }

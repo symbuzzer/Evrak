@@ -92,7 +92,6 @@
     <string name="udf_invalid_content">Geçersiz içerik</string>
     <string name="udf_no_content">İçerik bulunamadı</string>
     <string name="e_signature">e-imza</string>
-    <string name="document_not_signed">Evrak imzalı değil</string>
     <string name="e_signatures_title">İmzalar:</string>
 
     <string name="downloads">İndirilenler</string>
@@ -149,4 +148,5 @@
     <string name="edit_warning_message">Bu evrak e-imzalıdır. Değişiklik yapılması halinde e-imza(lar) silinecektir. Devam etmek istiyor musunuz?</string>
     <string name="continue_action">Devam et</string>
     <string name="save_changes">Değişiklikleri kaydet</string>
+    <string name="no_e_signature_found">Hiç e-imza bulunamadı</string>
 </resources>

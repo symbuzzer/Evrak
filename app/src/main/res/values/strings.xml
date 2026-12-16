@@ -92,7 +92,6 @@
     <string name="udf_invalid_content">Invalid content</string>
     <string name="udf_no_content">No content found</string>
     <string name="e_signature">e-signature</string>
-    <string name="document_not_signed">Document is not signed</string>
     <string name="e_signatures_title">Signatures:</string>
 
     <string name="downloads">Downloads</string>
@@ -149,4 +148,5 @@
     <string name="edit_warning_message">This document is digitally signed. If changes are made, the e-signature(s) will be deleted. Do you want to continue?</string>
     <string name="continue_action">Continue</string>
     <string name="save_changes">Save changes</string>
+    <string name="no_e_signature_found">No e-signature found</string>
 </resources>
