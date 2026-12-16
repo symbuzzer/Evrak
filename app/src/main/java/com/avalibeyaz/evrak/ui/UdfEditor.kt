@@ -623,8 +623,16 @@ fun UdfEditor(
                     }
                 },
                 confirmButton = {
+                    TextButton(
+                        onClick = {},
+                        enabled = false
+                    ) {
+                        Text(text = stringResource(id = R.string.sign_action))
+                    }
+                },
+                dismissButton = {
                     TextButton(onClick = { showSignatureDialog = false }) {
-                        Text(text = stringResource(id = R.string.ok))
+                        Text(text = stringResource(id = R.string.back))
                     }
                 }
             )
