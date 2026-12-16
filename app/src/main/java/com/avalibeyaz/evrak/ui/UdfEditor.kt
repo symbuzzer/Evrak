@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -80,21 +81,21 @@ fun UdfEditor(
     var conversionMessage by remember { mutableStateOf("") }
     val defaultConvertingMessage = stringResource(id = R.string.converting)
 
-    var isFullScreen by remember { mutableStateOf(false) }
+    var isFullScreen by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSignatureDialog by remember { mutableStateOf(false) }
     var isPrinting by remember { mutableStateOf(false) }
 
-    var isSearchOpen by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var currentMatch by remember { mutableIntStateOf(0) }
-    var totalMatches by remember { mutableIntStateOf(0) }
-    var hasSearched by remember { mutableStateOf(false) }
+    var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var currentMatch by rememberSaveable { mutableIntStateOf(0) }
+    var totalMatches by rememberSaveable { mutableIntStateOf(0) }
+    var hasSearched by rememberSaveable { mutableStateOf(false) }
     var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
 
-    var isEditMode by remember { mutableStateOf(initialEditMode) }
+    var isEditMode by rememberSaveable { mutableStateOf(initialEditMode) }
     var formatState by remember { mutableStateOf(UdfFormatState()) }
     var showEditSignatureWarningDialog by remember { mutableStateOf(false) }
 

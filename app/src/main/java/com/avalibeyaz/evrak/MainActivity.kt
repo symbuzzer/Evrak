@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        currentIntent = intent
+        currentIntent = if (savedInstanceState == null) intent else null
 
         lifecycleScope.launch(Dispatchers.IO) {
             LibreOfficeManager.init(applicationContext)
@@ -150,6 +150,10 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                     viewModel.ensureEvrak(filePath, displayName) { evrak ->
                         openDocumentTask(context, evrak.path, evrak.name, editMode = true)
                     }
+                },
+                onEditClick = { evrak ->
+                    viewModel.updateEvrakTimestamp(evrak)
+                    openDocumentTask(context, evrak.path, evrak.name, editMode = true)
                 },
                 folderSelectionEnabled = folderSelectionEnabled,
                 onDisableFolderSelection = { viewModel.disableFolderSelection() },

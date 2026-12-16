@@ -84,7 +84,8 @@ fun MainScreen(
     onDateFilterChange: (com.avalibeyaz.evrak.EvrakDateFilter) -> Unit = {},
     historySavingEnabled: Boolean = true,
     onHistorySavingChange: (Boolean) -> Unit = {},
-    onNewDocumentCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> }
+    onNewDocumentCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> },
+    onEditClick: (Evrak) -> Unit = { _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -999,6 +1000,17 @@ fun MainScreen(
                             showSheet = false
                             Toast.makeText(context, context.getString(R.string.select_extraction_location), Toast.LENGTH_LONG).show()
                             folderPickerLauncher.launch(null)
+                        }
+                    )
+                }
+
+                if (selectedEvrak!!.path.endsWith(".udf", true)) {
+                    OptionItem(
+                        icon = Icons.Default.Edit,
+                        label = stringResource(id = R.string.edit),
+                        onClick = {
+                            showSheet = false
+                            onEditClick(selectedEvrak!!)
                         }
                     )
                 }

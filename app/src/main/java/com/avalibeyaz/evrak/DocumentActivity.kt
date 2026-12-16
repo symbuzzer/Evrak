@@ -37,7 +37,7 @@ class DocumentActivity : AppCompatActivity() {
             LibreOfficeManager.init(applicationContext)
         }
 
-        currentIntentState = intent
+        currentIntentState = if (savedInstanceState == null) intent else null
 
         setContent {
             val activeIntent = currentIntentState
