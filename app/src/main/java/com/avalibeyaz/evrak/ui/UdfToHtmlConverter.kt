@@ -663,6 +663,14 @@ object UdfToHtmlConverter {
                         val plainMarker = marker.replace(Regex("<[^>]*>"), "").replace("&nbsp;", "").trim()
                         val isIndentOnly = plainMarker.isEmpty()
 
+                        if (isIndentOnly && hangingAttr == 0.0) {
+                            val inner = StringBuilder()
+                            forEachChildElement(p) { child -> inner.append(renderInlineElement(child, dataScope, tabState)) }
+                            var innerStr = inner.toString()
+                            if (innerStr.isEmpty()) innerStr = "<br>"
+                            return "<div class=\"udf-paragraph\"$pAttr style=\"$style\">$innerStr</div>"
+                        }
+
                         markerWidth = if (isIndentOnly) 28.0
                         else if (hangingAttr > 0) hangingAttr
                         else defaultHanging
@@ -709,8 +717,8 @@ object UdfToHtmlConverter {
                     tabIndex++
                     html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
                 } else {
-                    currentPosPt += 28.0
-                    html = "<span class=\"udf-tab\" $data>&nbsp;</span>"
+                    currentPosPt += 36.0
+                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:36pt;\">&nbsp;</span>"
                 }
                 return html
             }
