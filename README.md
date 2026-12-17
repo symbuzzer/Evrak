@@ -40,7 +40,7 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 ## E-imza ile imzalama
 Evrak uygulaması ile artık UDF belgelerini e-imzanızı cihazınıza takarak imzalayabilirsiniz. Bunun için type-c dönüşütürücü donanımı edinmeniz gerekmektedir.
 
-İmzalama özelliğini kullanabilmek için yine kendi geliştirmiş olduğum [e-imzacım](e-imzacim.apk) uygulamasını indirip cihazınıza kurmanız gerekmektedir.
+İmzalama özelliğini kullanabilmek için yine kendi geliştirmiş olduğum [e-imzacım](https://github.com/symbuzzer/Evrak/releases/download/e-imzac%C4%B1m/e-imzacim.apk) uygulamasını indirip cihazınıza kurmanız gerekmektedir.
 
 e-imzacım, Evrak uygulamasının içerisinde değil, ayrı bir uygulama olarak sunulmaktadır. Bunun nedeni Evrak uygulamasının açık kaynak kodlu kalması gerekliliğidir. Ancak e-imzacım uygulamasının kaynak kodlarını, bu özelikleri para ile satan veya kullanıcılara reklam gösteren geliştiricilerden uzak tutmak için şimdilik paylaşmayı uygun görmemekteyim.
 
