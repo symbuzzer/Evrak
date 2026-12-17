@@ -36,6 +36,15 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 - ✅ **Açık kaynak kodlu**
 - ✅ **Hiçbir izin istemez** - bildirim izni dahil, uygulamanın çalışması için herhangi bir Android izni gerekmez
 
+## İmzalama
+Evrak uygulaması ile artık UDF belgelerini e-imzanızı cihazınıza takarak imzalayabilirsiniz. Bunun için type-c dönüşütürü donanımı edinmeniz gerekmektedir.
+
+İmzalama özelliğini kullanabilmek için yine kendi geliştirmiş olduğum [e-imzacım](e-imzacim.apk) uygulamasını indirip cihazınıza kurmanız gerekmektedir.
+
+e-imzacım, Evrak uygulamasının içerisinde değil, ayrı bir uygulama olarak sunulmaktadır. Bunun nedeni Evrak uygulamasının açık kaynak kodlu kalması gerekliliğidir. Ancak e-imzacım uygulamasının kaynak kodlarını, bu özelikleri para ile satan veya kullanıcılara reklam gösteren geliştiricilerden uzak tutmak için şimdilik paylaşmayı uygun görmemekteyim.
+
+e-imzacım uygulaması, ana ekranda görünmez ve başka uygulamalar tarafından kullanılamaz. Evrak uygulamasında olduğu gibi, internet erişimi izni dahil hiç bir izne ihtiyaç duymaz. Girmiş olduğunuz e-imza şifreniz hiç bir yerde tutulmaz ve saklanmaz.
+
 ## CELSE Android uygulaması entegrasyonu
 
 Evrak uygulamasının, CELSE ile Uyap Doküman Editör'ü uygulaması olmadan doğrudan çalışabilmesi için [şu adımları izleyin.](https://github.com/symbuzzer/UDE_stub)
