@@ -16,9 +16,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,6 +38,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import android.net.Uri
+import androidx.core.content.FileProvider
+import android.content.ActivityNotFoundException
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -623,18 +629,75 @@ fun UdfEditor(
                     }
                 },
                 confirmButton = {
-                    TextButton(
-                        onClick = {},
-                        enabled = false
+                    val isEimzacimInstalled = InstallUtils.isPackageInstalled(context, "com.avalibeyaz.eimzacim")
+                    val uriHandler = LocalUriHandler.current
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(text = stringResource(id = R.string.sign_action))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { showSignatureDialog = false }) {
+                                Text(text = stringResource(id = R.string.back))
+                            }
+                            TextButton(
+                                onClick = {
+                                    if (isEimzacimInstalled) {
+                                        try {
+                                            val udfFile = File(filePath)
+                                            val udfUri: Uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                udfFile
+                                            )
+                                            val signIntent = Intent("com.avalibeyaz.evrak.action.SIGN_UDF").apply {
+                                                putExtra(Intent.EXTRA_STREAM, udfUri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                                                setPackage("com.avalibeyaz.eimzacim")
+                                            }
+                                            try {
+                                                context.grantUriPermission(
+                                                    "com.avalibeyaz.eimzacim",
+                                                    udfUri,
+                                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                                )
+                                            } catch (_: Exception) {}
+                                            context.startActivity(signIntent)
+                                            showSignatureDialog = false
+                                        } catch (e: ActivityNotFoundException) {
+                                            e.printStackTrace()
+                                            Toast.makeText(context, "Aktivite bulunamadı (E-İmzacım uygulamasının sürümünü kontrol edin)", Toast.LENGTH_LONG).show()
+                                        } catch (e: Exception) {
+                                            e.printStackTrace()
+                                            Toast.makeText(context, "Hata: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                enabled = isEimzacimInstalled
+                            ) {
+                                Text(text = stringResource(id = R.string.sign_action))
+                            }
+                        }
+                        if (!isEimzacimInstalled) {
+                            Text(
+                                text = stringResource(id = R.string.why_sign_button_disabled),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline
+                                ),
+                                modifier = Modifier
+                                    .clickable {
+                                        uriHandler.openUri("https://github.com/symbuzzer/Evrak#imzalama")
+                                    }
+                                    .padding(vertical = 2.dp)
+                            )
+                        }
                     }
                 },
-                dismissButton = {
-                    TextButton(onClick = { showSignatureDialog = false }) {
-                        Text(text = stringResource(id = R.string.back))
-                    }
-                }
+                dismissButton = {}
             )
         }
 

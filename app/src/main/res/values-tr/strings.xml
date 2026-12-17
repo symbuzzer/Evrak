@@ -150,4 +150,5 @@
     <string name="save_changes">Değişiklikleri kaydet</string>
     <string name="no_e_signature_found">Hiç e-imza bulunamadı</string>
     <string name="sign_action">İmzala</string>
+    <string name="why_sign_button_disabled">Neden İmzala butonu aktif değil?</string>
 </resources>

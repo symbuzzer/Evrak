@@ -15,7 +15,7 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 - **Belge içi arama:** Metin içeren belgelerde kelime araması yapılabilir
 - **Paylaşma ve kaydetme:** Görüntülenen dosyalar istenilen yere kaydedilebilir veya doğrudan başka uygulamalarla paylaşılabilir
 - **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
-- **UDF düzenleme, imzalama, imzaları görüntüleme:** E-imzanını cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
+- **UDF düzenleme, imzalama, imzaları görüntüleme:** E-imzanızı cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
 - **Sorunsuz Türkçe karakterler:** Özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorunu yok
 - **ZIP ve RAR dosyalarını görüntüleme ve ayıklama:** ZIP ve RAR paketlerinin içeriği görüntülenebilir ve istenilen klasöre ayıklanabilir
 - **Yazdırma:** Bütün dosya türleri (EYP, ZIP ve RAR hariç), Android'in kendi yazdırma özelliği ile doğrudan cihazınızdan yazdırılabilir
@@ -127,7 +127,7 @@ Evrak uygulamasının önbelliğinde tutulan dosyalar, uygulamada gerçekleşebi
 
 e-imzacım uygulaması, e-imza şifrenizi hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde bullanılmaz.
 
-e-imzacım uygulamasının Root ve Jailbreak yapılmış cihazlarda bu uygulamanın kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
+e-imzacım uygulamasının da Root ve Jailbreak yapılmış cihazlarda kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
 
 Evrak ve e-imzacım uygulamasını indirmek ve kullanmak tamamen kullanıcının sorumluluğundadır. Uygulamanın kullanılmasından kaynaklı zararlardan geliştirici hiç bir şekilde sorumlu tutulamaz.
 

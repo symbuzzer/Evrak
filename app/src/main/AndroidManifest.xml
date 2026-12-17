@@ -75,6 +75,10 @@
         <package android:name="com.adalet" />
         <package android:name="com.sec.android.app.myfiles" />
         <package android:name="com.google.android.apps.nbu.files" />
+        <package android:name="com.avalibeyaz.eimzacim" />
+        <intent>
+            <action android:name="com.avalibeyaz.evrak.action.SIGN_UDF" />
+        </intent>
     </queries>
 
     <application

@@ -150,4 +150,5 @@
     <string name="save_changes">Save changes</string>
     <string name="no_e_signature_found">No e-signature found</string>
     <string name="sign_action">Sign</string>
+    <string name="why_sign_button_disabled">Why is the Sign button not active?</string>
 </resources>
