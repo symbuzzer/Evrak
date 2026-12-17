@@ -198,6 +198,7 @@ object UdfToHtmlConverter {
                         color: #000000;
                         word-wrap: break-word;
                         overflow-wrap: break-word;
+                        tab-size: 72pt;
                         flex-shrink: 0;
                         $bgStyle
                     }
@@ -559,14 +560,24 @@ object UdfToHtmlConverter {
                 else -> "none"
             }
             val listStyle = if (listType == "num") p.attrOrNull("NumberType") else p.attrOrNull("BulletType")
-            val pAttr = " data-p=\"${paragraphIds[p] ?: -1}\" data-lt=\"$listType\"" +
+            val paragraphText = buildString {
+                forEachChildElement(p) { child ->
+                    when (child.tagName) {
+                        "tab" -> append('\t')
+                        "content" -> append(extractText(child))
+                    }
+                }
+            }
+            val hasTabBeforeColon = Regex("\t+\\s*:").containsMatchIn(paragraphText)
+            val tabStopsAttr = parseTabStops(p).joinToString(",")
+            val pAttr = " data-tabs=\"$tabStopsAttr\" data-p=\"${paragraphIds[p] ?: -1}\" data-lt=\"$listType\"" +
                     " data-ls=\"${htmlEscape(listStyle ?: "")}\" data-lid=\"${htmlEscape(p.attrOrNull("ListId") ?: "")}\"" +
                     " data-li=\"${p.attrOrNull("LeftIndent")?.toDoubleOrNull() ?: 0.0}\"" +
                     " data-ns=\"${p.attrOrNull("NumberStart")?.toIntOrNull() ?: 0}\""
             when (p.attrOrNull("Alignment")) {
                 "1" -> style.append("text-align:center;")
                 "2" -> style.append("text-align:right;")
-                "3" -> style.append("text-align:justify; text-justify:inter-word; text-align-last:left;")
+                "3" -> if (hasTabBeforeColon) style.append("text-align:left;") else style.append("text-align:justify; text-justify:inter-word; text-align-last:left;")
                 else -> style.append("text-align:left;")
             }
 
@@ -624,7 +635,7 @@ object UdfToHtmlConverter {
                     when (p.attrOrNull("Alignment")) {
                         "1" -> style.append("text-align:center;")
                         "2" -> style.append("text-align:right;")
-                        "3" -> style.append("text-align:justify; text-justify:inter-word; text-align-last:left;")
+                        "3" -> if (hasTabBeforeColon) style.append("text-align:left;") else style.append("text-align:justify; text-justify:inter-word; text-align-last:left;")
                         else -> style.append("text-align:left;")
                     }
                     if (effectivePadding > 0) style.append("padding-left:${effectivePadding}pt;")
@@ -666,7 +677,17 @@ object UdfToHtmlConverter {
 
             val innerSb = StringBuilder()
             forEachChildElement(p) { child ->
-                innerSb.append(renderInlineElement(child, dataScope, tabState))
+                if (hasTabBeforeColon && tabStops.isEmpty()) {
+                    when (child.tagName) {
+                        "content" -> innerSb.append(
+                            "<span${runAttr(child)} style=\"${contentRunStyle(child)}\">${htmlEscape(extractText(child))}</span>"
+                        )
+                        "tab" -> innerSb.append("<span${runAttr(child)}>\t</span>")
+                        else -> innerSb.append(renderInlineElement(child, dataScope, null))
+                    }
+                } else {
+                    innerSb.append(renderInlineElement(child, dataScope, tabState))
+                }
             }
 
             var inner = innerSb.toString()
@@ -679,20 +700,21 @@ object UdfToHtmlConverter {
             var tabIndex = 0
             var currentPosPt = 0.0
 
-            fun nextTabHtml(attr: String, kind: String): String {
-                val html: String
-                val data = "data-k=\"$kind\" contenteditable=\"false\"$attr"
-                if (tabIndex < tabStops.size) {
+            fun nextTabWidth(): Double {
+                val width = if (tabIndex < tabStops.size) {
                     val targetPos = tabStops[tabIndex]
-                    val width = (targetPos - currentPosPt).coerceAtLeast(14.0)
-                    currentPosPt = targetPos
-                    tabIndex++
-                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
+                    (targetPos - currentPosPt).coerceAtLeast(14.0).also { currentPosPt = targetPos }
                 } else {
-                    currentPosPt += 72.0
-                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:72pt;\">&nbsp;</span>"
+                    (72.0 - (currentPosPt % 72.0)).also { currentPosPt += it }
                 }
-                return html
+                tabIndex++
+                return width
+            }
+
+            fun nextTabHtml(attr: String, kind: String): String {
+                val width = nextTabWidth()
+                val data = "data-k=\"$kind\" contenteditable=\"false\"$attr"
+                return "<span class=\"udf-tab\" $data style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
             }
 
             fun addTextLength(len: Int) {
@@ -710,11 +732,18 @@ object UdfToHtmlConverter {
             var splitDone = false
             var separator = ""
 
+            fun appendTabColumnWidth(width: Double) {
+                val contentWidth = (width - 8.0).coerceAtLeast(0.0)
+                before.append("<span data-k=\"skip\" contenteditable=\"false\" style=\"display:block;width:${contentWidth}pt;height:1px;\"></span>")
+            }
+
             forEachChildElement(p) { child ->
                 if (!splitDone) {
                     if (child.tagName == "tab") {
                         splitDone = true
                         separator = " data-sepr=\"${runIndex(child)}\" data-sepa=\"1\""
+                        tabState.nextTabWidth()
+                        appendTabColumnWidth(tabState.currentPosPt)
                         return@forEachChildElement
                     }
                     if (child.tagName == "content") {
@@ -729,6 +758,12 @@ object UdfToHtmlConverter {
                             val postText = text.substring(postStart)
                             val sep = text.substring(preText.length, postStart)
                             separator = " data-sepr=\"${runIndex(child)}\" data-sep=\"${htmlEscape(sep)}\""
+
+                            tabState.addTextLength(preText.length)
+                            sep.forEach { char ->
+                                if (char == '\t') tabState.nextTabWidth() else tabState.addTextLength(1)
+                            }
+                            appendTabColumnWidth(tabState.currentPosPt)
 
                             if (preText.isNotEmpty()) {
                                 before.append("<span${runAttr(child)} style=\"$styleStr\">${htmlEscape(preText)}</span>")
@@ -1320,13 +1355,13 @@ object UdfToHtmlConverter {
                         start(cur.p);
                     }
                 }
+                for (var c = n.firstChild; c; c = c.nextSibling) walk(c, r, o, inside);
                 var sr = n.getAttribute('data-sepr');
                 if (sr !== null && cur && !cur.sep) {
                     cur.sep = true;
                     var atom = n.getAttribute('data-sepa') !== null;
                     add(parseInt(sr, 10), atom ? '' : n.getAttribute('data-sep'), atom, null);
                 }
-                for (var c = n.firstChild; c; c = c.nextSibling) walk(c, r, o, inside);
                 if (p !== null || container) cur = null;
             }
             walk(document.body, -1, null, false);
@@ -1338,7 +1373,7 @@ object UdfToHtmlConverter {
         (function () {
             if (window.udfCmd) return;
             var style = document.createElement('style');
-            style.textContent = 'html{height:auto!important}body{display:block!important;min-height:0!important;padding-bottom:50vh!important}.udf-page{outline:none;white-space:pre-wrap;tab-size:36pt}';
+            style.textContent = 'html{height:auto!important}body{display:block!important;min-height:0!important;padding-bottom:50vh!important}.udf-page{outline:none;white-space:pre-wrap;tab-size:72pt}';
             document.head.appendChild(style);
             document.querySelectorAll('.udf-page').forEach(function (page) { page.contentEditable = 'true'; });
             document.querySelectorAll('.udf-verification-bar').forEach(function (bar) { bar.contentEditable = 'false'; });
@@ -1447,10 +1482,67 @@ object UdfToHtmlConverter {
                 var s = window.getSelection();
                 if (!s.rangeCount) return;
                 var range = s.getRangeAt(0);
+                var node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                var p = node && node.closest("[data-p]");
+                var stops = p ? (p.getAttribute("data-tabs") || "").split(",").map(Number).filter(function (n) { return n > 0; }) : [];
+                var currentPos = 0, tabIndex = 0;
+                function advanceTab() {
+                    if (tabIndex < stops.length) {
+                        var stop = stops[tabIndex++];
+                        currentPos = stop;
+                    } else {
+                        currentPos += 72 - (currentPos % 72);
+                        tabIndex++;
+                    }
+                }
+                function measure(n) {
+                    if (n.nodeType === 3) {
+                        n.nodeValue.replace(/\u00a0/g, " ").split("").forEach(function (ch) {
+                            if (ch === "\t") advanceTab();
+                            else currentPos += 6;
+                        });
+                        return;
+                    }
+                    if (n.nodeType !== 1 && n.nodeType !== 11) return;
+                    var isElement = n.nodeType === 1;
+                    if (isElement && n.getAttribute("data-k") === "skip") return;
+                    var kind = isElement ? n.getAttribute("data-k") : null;
+                    if (kind === "tab" || kind === "atom") {
+                        var tabWidth = parseFloat(n.style.width);
+                        if (tabWidth > 0) {
+                            currentPos += tabWidth;
+                            tabIndex++;
+                        } else {
+                            advanceTab();
+                        }
+                        return;
+                    }
+                    for (var child = n.firstChild; child; child = child.nextSibling) measure(child);
+                    if (isElement && n.hasAttribute("data-sepr")) {
+                        if (n.hasAttribute("data-sepa")) advanceTab();
+                        else (n.getAttribute("data-sep") || "").split("").forEach(function (ch) {
+                            if (ch === "\t") advanceTab();
+                            else currentPos += 6;
+                        });
+                    }
+                }
+                if (p) {
+                    var beforeCaret = document.createRange();
+                    beforeCaret.selectNodeContents(p);
+                    beforeCaret.setEnd(range.startContainer, range.startOffset);
+                    measure(beforeCaret.cloneContents());
+                }
+                var target = stops[tabIndex];
+                var width = target !== undefined ? Math.max(target - currentPos, 14) : 72 - (currentPos % 72);
                 range.deleteContents();
-                var tab = document.createTextNode('\t');
+                var tab = document.createElement("span");
+                tab.className = "udf-tab";
+                tab.setAttribute("data-k", "tab");
+                tab.setAttribute("contenteditable", "false");
+                tab.style.cssText = "display:inline-block;width:" + width + "pt;";
+                tab.textContent = "\u00a0";
                 range.insertNode(tab);
-                range.setStart(tab, 1);
+                range.setStartAfter(tab);
                 range.collapse(true);
                 s.removeAllRanges();
                 s.addRange(range);
@@ -1802,7 +1894,7 @@ object UdfToHtmlConverter {
 
         value("al")?.let { para.setAttribute("Alignment", it) }
         value("lt")?.let { type ->
-            val names = mutableListOf("Numbered", "Bulleted", "NumberType", "BulletType", "ListId", "ListLevel", "Hanging", "FirstLineIndent", "NumberStart")
+            val names = mutableListOf("Numbered", "Bulleted", "NumberType", "BulletType", "ListId", "ListLevel", "NumberStart")
             val attributes = para.attributes
             for (i in 0 until attributes.length) {
                 val name = attributes.item(i).nodeName
