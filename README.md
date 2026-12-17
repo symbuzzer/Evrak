@@ -2,9 +2,9 @@
 [<img width="220" height="66" src="https://github.com/user-attachments/assets/7c2fadad-e134-4566-a5cb-9f4a0f32732a" />](https://play.google.com/store/apps/details?id=com.avalibeyaz.evrak)
 
 
-**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan ücretsiz ve reklamsız bir Android uygulamasıdır.
+**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
 
-UYAP, CELSE, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan çözer.  
+UYAP, CELSE, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Aynı şekilde UDF imzalamak için geliştirilen piyasadaki bir çok uygulama ücretli veya reklamlıdır. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan, ücretsiz ve reklamsız bir şekilde karşılar.  
 
 Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorununu ve UDF dosyalarının mobil cihazlarda görüntülenirken bozulması sorununu da ortadan kaldırır.
 
@@ -15,6 +15,7 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 - **Belge içi arama:** Metin içeren belgelerde kelime araması yapılabilir
 - **Paylaşma ve kaydetme:** Görüntülenen dosyalar istenilen yere kaydedilebilir veya doğrudan başka uygulamalarla paylaşılabilir
 - **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
+- **UDF düzenleme, imzalama, imzaları görüntüleme:** E-imzanını cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
 - **Sorunsuz Türkçe karakterler:** Özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorunu yok
 - **ZIP ve RAR dosyalarını görüntüleme ve ayıklama:** ZIP ve RAR paketlerinin içeriği görüntülenebilir ve istenilen klasöre ayıklanabilir
 - **Yazdırma:** Bütün dosya türleri (EYP, ZIP ve RAR hariç), Android'in kendi yazdırma özelliği ile doğrudan cihazınızdan yazdırılabilir
@@ -118,15 +119,19 @@ Uygulama içindeki tüm dönüştürme ve görüntüleme işlemleri tamamen ciha
 
 ## Sorumluluk reddi
 
-Bu uygulama, belgelerin doğru ve eksiksiz görüntülenmesini garanti etmez.
+Evrak uygulaması, belgelerin doğru ve eksiksiz görüntülenmesini garanti etmez.
 
-Bu uygulama ile görüntülemiş olduğunuz belgeler, daha sonra kolayca erişebilmeniz için uygulamanın önbelleğinde tutulur. Root ve Jailbreak yapılmış cihazlar haricinde bu belgelere başka bir uygulama yardımıyla veya doğrudan dışarıdan erişilemez. Root veya Jailbreak yapılmış cihazlarda bu uygulamayı güvenli bir şekilde kullanmak istiyorsanız, önbelleğe kayıt özelliğini kapatmanız önerilir. Yine de Root ve Jailbreak yapılmış cihazlarda bu uygulamanın kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
+Evrak uygulaması ile görüntülemiş olduğunuz belgeler, daha sonra kolayca erişebilmeniz için uygulamanın önbelleğinde tutulur. Root ve Jailbreak yapılmış cihazlar haricinde bu belgelere başka bir uygulama yardımıyla veya doğrudan dışarıdan erişilemez. Root veya Jailbreak yapılmış cihazlarda bu uygulamayı güvenli bir şekilde kullanmak istiyorsanız, önbelleğe kayıt özelliğini kapatmanız önerilir. Yine de Root ve Jailbreak yapılmış cihazlarda bu uygulamanın kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
 
-Önbellekte tutulan dosyalar, uygulamada gerçekleşebilecek bir hata sonucu veya herhangi bir sebeple geri getirilememek üzere silinebilirler. Bu sebeple bu dosyaların mutlaka bir yedeğinin olduğundan emin olun.
+Evrak uygulamasının önbelliğinde tutulan dosyalar, uygulamada gerçekleşebilecek bir hata sonucu veya herhangi bir sebeple geri getirilememek üzere silinebilirler. Bu sebeple bu dosyaların mutlaka bir yedeğinin olduğundan emin olun.
 
-Evrak uygulamasını indirmek ve kullanmak tamamen kullanıcının sorumluluğundadır. Uygulamanın kullanılmasından kaynaklı zararlardan geliştirici hiç bir şekilde sorumlu tutulamaz.
+e-imzacım uygulaması, e-imza şifrenizi hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde bullanılmaz.
 
-Evrak uygulamasını indirerek ve kullanarak bu şartları kabul etmiş sayılırsınız. Şartları kabul etmiyorsanız uygulamayı kaldırmanız ve kullanmamanız gerekmektedir.
+e-imzacım uygulamasının Root ve Jailbreak yapılmış cihazlarda bu uygulamanın kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
+
+Evrak ve e-imzacım uygulamasını indirmek ve kullanmak tamamen kullanıcının sorumluluğundadır. Uygulamanın kullanılmasından kaynaklı zararlardan geliştirici hiç bir şekilde sorumlu tutulamaz.
+
+Evrak ve e-imzacım uygulamasını indirerek ve kullanarak bu şartları kabul etmiş sayılırsınız. Şartları kabul etmiyorsanız uygulamayı kaldırmanız ve kullanmamanız gerekmektedir.
 
 ## Katkıda bulunma
 
