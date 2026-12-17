@@ -151,4 +151,11 @@
     <string name="no_e_signature_found">No e-signature found</string>
     <string name="sign_action">Sign</string>
     <string name="why_sign_button_disabled">Why is the Sign button not active?</string>
+    <string name="set_list_number_title">Set list number</string>
+    <string name="number_label">Number</string>
+    <string name="apply">Apply</string>
+    <string name="tab_key_label">Tab</string>
+    <string name="bold_shortcut">B</string>
+    <string name="italic_shortcut">I</string>
+    <string name="underline_shortcut">U</string>
 </resources>

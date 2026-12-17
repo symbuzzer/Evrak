@@ -49,6 +49,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -100,6 +107,7 @@ fun UdfEditor(
     var hasSearched by rememberSaveable { mutableStateOf(false) }
     var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
+    var showNumberDialog by remember { mutableStateOf(false) }
 
     var isEditMode by rememberSaveable { mutableStateOf(initialEditMode) }
     var formatState by remember { mutableStateOf(UdfFormatState()) }
@@ -690,7 +698,7 @@ fun UdfEditor(
                                 ),
                                 modifier = Modifier
                                     .clickable {
-                                        uriHandler.openUri("https://github.com/symbuzzer/Evrak#imzalama")
+                                        uriHandler.openUri("https://github.com/symbuzzer/Evrak#e-imza-ile-imzalama")
                                     }
                                     .padding(vertical = 2.dp)
                             )
@@ -711,10 +719,19 @@ fun UdfEditor(
                 .imePadding()
         ) {
             if (isEditMode) {
-                UdfFormatToolbar(formatState) { script ->
+                UdfFormatToolbar(
+                    state = formatState,
+                    onSetNumber = { showNumberDialog = true }
+                ) { script ->
                     webViewInstance?.requestFocus()
                     webViewInstance?.evaluateJavascript(script, null)
                 }
+                UdfIndentSlider(
+                    value = formatState.leftIndent,
+                    onValueChange = { value ->
+                        webViewInstance?.evaluateJavascript("udfCmd('hangingIndent', $value)", null)
+                    }
+                )
             }
 
             if (isSearchOpen && !isFullScreen && !isEditMode) {
@@ -878,6 +895,49 @@ fun UdfEditor(
         }
     }
 
+    if (showNumberDialog) {
+        val initialNumber = formatState.listNumber.toString()
+        var numberFieldValue by remember(formatState.listNumber) {
+            mutableStateOf(TextFieldValue(initialNumber, selection = TextRange(0, initialNumber.length)))
+        }
+        val numberFocusRequester = remember { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+        LaunchedEffect(Unit) {
+            numberFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+        AlertDialog(
+            onDismissRequest = { showNumberDialog = false },
+            title = { Text(stringResource(id = R.string.set_list_number_title)) },
+            text = {
+                OutlinedTextField(
+                    value = numberFieldValue,
+                    onValueChange = { value ->
+                        val digits = value.text.filter(Char::isDigit)
+                        numberFieldValue = TextFieldValue(digits, selection = TextRange(digits.length))
+                    },
+                    label = { Text(stringResource(id = R.string.number_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.focusRequester(numberFocusRequester)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val number = numberFieldValue.text.toIntOrNull()
+                    if (number != null && number > 0) {
+                        webViewInstance?.requestFocus()
+                        webViewInstance?.evaluateJavascript("udfCmd('numberStart', $number)", null)
+                        showNumberDialog = false
+                    }
+                }) { Text(stringResource(id = R.string.apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNumberDialog = false }) { Text(stringResource(id = R.string.cancel)) }
+            }
+        )
+    }
+
     if (showFormatDialog != null) {
         FormatSelectionDialog(
             extension = "UDF",
@@ -934,7 +994,9 @@ private data class UdfFormatState(
     val underline: Boolean = false,
     val align: Int = 0,
     val listType: String = "none",
-    val listStyle: String = ""
+    val listStyle: String = "",
+    val listNumber: Int = 1,
+    val leftIndent: Float = 0f
 )
 
 private class UdfEditorBridge(
@@ -947,7 +1009,8 @@ private class UdfEditorBridge(
             val o = org.json.JSONObject(json)
             UdfFormatState(
                 o.optBoolean("b"), o.optBoolean("i"), o.optBoolean("u"),
-                o.optInt("al"), o.optString("lt"), o.optString("ls")
+                o.optInt("al"), o.optString("lt"), o.optString("ls"), o.optInt("ln", 1),
+                o.optDouble("li", 0.0).toFloat()
             )
         } catch (_: Exception) {
             return
@@ -990,17 +1053,21 @@ private fun udfFileName(name: String): String {
 }
 
 @Composable
-private fun UdfFormatToolbar(state: UdfFormatState, onCommand: (String) -> Unit) {
+private fun UdfFormatToolbar(
+    state: UdfFormatState,
+    onSetNumber: () -> Unit,
+    onCommand: (String) -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ToolbarButton({ onCommand("udfCmd('tab')") }) { Text("Tab") }
-        ToolbarButton({ onCommand("udfCmd('bold')") }, state.bold) { Text("K", fontWeight = FontWeight.Bold) }
-        ToolbarButton({ onCommand("udfCmd('italic')") }, state.italic) { Text("T", fontStyle = FontStyle.Italic) }
-        ToolbarButton({ onCommand("udfCmd('underline')") }, state.underline) { Text("A", textDecoration = TextDecoration.Underline) }
+        ToolbarButton({ onCommand("udfCmd('tab')") }) { Text(stringResource(id = R.string.tab_key_label)) }
+        ToolbarButton({ onCommand("udfCmd('bold')") }, state.bold) { Text(stringResource(id = R.string.bold_shortcut), fontWeight = FontWeight.Bold) }
+        ToolbarButton({ onCommand("udfCmd('italic')") }, state.italic) { Text(stringResource(id = R.string.italic_shortcut), fontStyle = FontStyle.Italic) }
+        ToolbarButton({ onCommand("udfCmd('underline')") }, state.underline) { Text(stringResource(id = R.string.underline_shortcut), textDecoration = TextDecoration.Underline) }
         for (alignment in 0..3) {
             ToolbarButton({ onCommand("udfCmd('align', $alignment)") }, state.align == alignment) { AlignmentIcon(alignment) }
         }
@@ -1029,15 +1096,45 @@ private fun UdfFormatToolbar(state: UdfFormatState, onCommand: (String) -> Unit)
                 "□" to "BULLET_TYPE_RECTANGLE_D"
             )
         ) { onCommand("udfCmd('bul', '$it')") }
+        ToolbarButton(onSetNumber, enabled = state.listType == "num") { Text("1↗") }
         ToolbarButton({ onCommand("udfCmd('indent', -18)") }) { Text("⇤") }
         ToolbarButton({ onCommand("udfCmd('indent', 18)") }) { Text("⇥") }
     }
 }
 
 @Composable
-private fun ToolbarButton(onClick: () -> Unit, selected: Boolean = false, content: @Composable () -> Unit) {
+private fun UdfIndentSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit
+) {
+    var sliderValue by remember(value) {
+        mutableFloatStateOf(value.coerceIn(0f, 18f))
+    }
+
+    Slider(
+        value = sliderValue,
+        onValueChange = { newValue ->
+            sliderValue = newValue
+            onValueChange(newValue)
+        },
+        valueRange = 0f..18f,
+        steps = 17,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 36.dp)
+    )
+}
+
+@Composable
+private fun ToolbarButton(
+    onClick: () -> Unit,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
     TextButton(
         onClick = onClick,
+        enabled = enabled,
         colors = if (selected) {
             ButtonDefaults.textButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,

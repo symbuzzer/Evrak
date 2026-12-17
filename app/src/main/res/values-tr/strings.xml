@@ -151,4 +151,11 @@
     <string name="no_e_signature_found">Hiç e-imza bulunamadı</string>
     <string name="sign_action">İmzala</string>
     <string name="why_sign_button_disabled">Neden İmzala butonu aktif değil?</string>
+    <string name="set_list_number_title">Madde numarasını ayarla</string>
+    <string name="number_label">Numara</string>
+    <string name="apply">Uygula</string>
+    <string name="tab_key_label">Sekme</string>
+    <string name="bold_shortcut">K</string>
+    <string name="italic_shortcut">T</string>
+    <string name="underline_shortcut">A</string>
 </resources>

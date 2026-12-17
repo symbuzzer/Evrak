@@ -561,7 +561,8 @@ object UdfToHtmlConverter {
             val listStyle = if (listType == "num") p.attrOrNull("NumberType") else p.attrOrNull("BulletType")
             val pAttr = " data-p=\"${paragraphIds[p] ?: -1}\" data-lt=\"$listType\"" +
                     " data-ls=\"${htmlEscape(listStyle ?: "")}\" data-lid=\"${htmlEscape(p.attrOrNull("ListId") ?: "")}\"" +
-                    " data-li=\"${p.attrOrNull("LeftIndent")?.toDoubleOrNull() ?: 0.0}\""
+                    " data-li=\"${p.attrOrNull("LeftIndent")?.toDoubleOrNull() ?: 0.0}\"" +
+                    " data-ns=\"${p.attrOrNull("NumberStart")?.toIntOrNull() ?: 0}\""
             when (p.attrOrNull("Alignment")) {
                 "1" -> style.append("text-align:center;")
                 "2" -> style.append("text-align:right;")
@@ -586,27 +587,10 @@ object UdfToHtmlConverter {
             val isBulleted = p.attrOrNull("Bulleted")?.toBoolean() == true || secListType?.startsWith("BULLET_TYPE_") == true
             val hangingAttr = p.attrOrNull("Hanging")?.toDoubleOrNull() ?: 0.0
 
-            var hasEarlyTab = false
-            var charCount = 0
-            forEachChildElement(p) { child ->
-                if (hasEarlyTab) return@forEachChildElement
-                if (child.tagName == "tab") {
-                    if (charCount < 60) hasEarlyTab = true
-                }
-                if (child.tagName == "content") {
-                    val text = extractText(child)
-                    val tabIdx = text.indexOf('\t')
-                    if (tabIdx >= 0 && (charCount + tabIdx) < 60) {
-                        hasEarlyTab = true
-                    }
-                    charCount += text.length
-                }
-            }
-
             val tabStops = parseTabStops(p)
             val tabState = TabState(tabStops)
 
-            if (isNumbered || isBulleted || hangingAttr > 0 || (hasEarlyTab && p.attrOrNull("Alignment") != "1")) {
+            if (isNumbered || isBulleted || hangingAttr > 0) {
                 val marker: String
                 val markerWidth: Double
                 var body: String
@@ -621,7 +605,8 @@ object UdfToHtmlConverter {
                     marker = if (isBulleted) {
                         htmlEscape(bulletMarker(secListType ?: p.attrOrNull("BulletType")))
                     } else {
-                        val n = (levelCounters[listLevel] ?: 0) + 1
+                        val n = p.attrOrNull("NumberStart")?.toIntOrNull()?.takeIf { it > 0 }
+                            ?: ((levelCounters[listLevel] ?: 0) + 1)
                         levelCounters[listLevel] = n
 
                         val levelsToRemove = levelCounters.keys.filter { it > listLevel }
@@ -663,27 +648,14 @@ object UdfToHtmlConverter {
                         val plainMarker = marker.replace(Regex("<[^>]*>"), "").replace("&nbsp;", "").trim()
                         val isIndentOnly = plainMarker.isEmpty()
 
-                        if (isIndentOnly && hangingAttr == 0.0) {
-                            val inner = StringBuilder()
-                            forEachChildElement(p) { child -> inner.append(renderInlineElement(child, dataScope, tabState)) }
-                            var innerStr = inner.toString()
-                            if (innerStr.isEmpty()) innerStr = "<br>"
-                            return "<div class=\"udf-paragraph\"$pAttr style=\"$style\">$innerStr</div>"
-                        }
-
-                        markerWidth = if (isIndentOnly) 28.0
-                        else if (hangingAttr > 0) hangingAttr
-                        else defaultHanging
+                        markerWidth = if (isIndentOnly) 28.0 else hangingAttr
                         body = if (split.second.isEmpty()) "<br>" else split.second
                     } else {
                         val inner = StringBuilder()
                         forEachChildElement(p) { child -> inner.append(renderInlineElement(child, dataScope, tabState)) }
                         var innerStr = inner.toString()
                         if (innerStr.isEmpty()) innerStr = "<br>"
-                        if (hangingAttr > 0) {
-                            return "<div class=\"udf-paragraph\"$pAttr style=\"$style padding-left:${hangingAttr}pt; text-indent:-${hangingAttr}pt;\">$innerStr</div>"
-                        }
-                        return "<div class=\"udf-paragraph\"$pAttr style=\"$style\">$innerStr</div>"
+                        return "<div class=\"udf-paragraph\"$pAttr style=\"$style padding-left:${hangingAttr}pt; text-indent:-${hangingAttr}pt;\">$innerStr</div>"
                     }
                 }
 
@@ -717,8 +689,8 @@ object UdfToHtmlConverter {
                     tabIndex++
                     html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:${width}pt;\">&nbsp;</span>"
                 } else {
-                    currentPosPt += 36.0
-                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:36pt;\">&nbsp;</span>"
+                    currentPosPt += 72.0
+                    html = "<span class=\"udf-tab\" $data style=\"display:inline-block; width:72pt;\">&nbsp;</span>"
                 }
                 return html
             }
@@ -1328,7 +1300,9 @@ object UdfToHtmlConverter {
                         lt: n.getAttribute('data-nlt'),
                         ls: n.getAttribute('data-ls'),
                         lid: n.getAttribute('data-lid'),
-                        li: n.getAttribute('data-nli')
+                        li: n.getAttribute('data-nli'),
+                        fi: n.getAttribute('data-nfi'),
+                        ns: n.getAttribute('data-ns')
                     });
                     inside = true;
                 } else if (container) {
@@ -1449,7 +1423,9 @@ object UdfToHtmlConverter {
                     u: document.queryCommandState('underline'),
                     al: align === 'center' ? 1 : align === 'right' ? 2 : align === 'justify' ? 3 : 0,
                     lt: p ? p.getAttribute('data-lt') : 'none',
-                    ls: p ? p.getAttribute('data-ls') : ''
+                    ls: p ? p.getAttribute('data-ls') : '',
+                    ln: p ? numberFor(p) : 1,
+                    li: p ? (parseFloat(p.getAttribute('data-li')) || 0) / 28.3 : 0
                 }));
             }
             function follow() {
@@ -1505,13 +1481,25 @@ object UdfToHtmlConverter {
                 if (type.indexOf('ROMAN_BIG') >= 0) v = roman(n);
                 return v + (type.indexOf('PARENTHESIS') >= 0 ? ')' : type.indexOf('TRE') >= 0 ? '-' : '.');
             }
+            function numberFor(target) {
+                var id = target.getAttribute('data-lid'), number = 0;
+                var paragraphs = document.querySelectorAll('[data-p]');
+                for (var i = 0; i < paragraphs.length; i++) {
+                    var p = paragraphs[i];
+                    if (p.getAttribute('data-lid') === id && p.getAttribute('data-lt') === 'num') {
+                        number = parseInt(p.getAttribute('data-ns'), 10) || number + 1;
+                    }
+                    if (p === target) break;
+                }
+                return number || 1;
+            }
             function renumber() {
                 var counts = {};
                 document.querySelectorAll('[data-p]').forEach(function (p) {
                     var lt = p.getAttribute('data-lt'), el = p.querySelector('.udf-list-marker[data-k="skip"]');
                     if (lt === 'none' || !el) return;
                     var id = p.getAttribute('data-lid');
-                    counts[id] = (counts[id] || 0) + 1;
+                    counts[id] = lt === 'num' ? (parseInt(p.getAttribute('data-ns'), 10) || (counts[id] || 0) + 1) : (counts[id] || 0) + 1;
                     el.textContent = marker(p, counts[id]) + '\u00a0';
                 });
             }
@@ -1553,6 +1541,14 @@ object UdfToHtmlConverter {
                 p.setAttribute('data-nli', value);
                 var list = p.getAttribute('data-lt') !== 'none';
                 p.style.paddingLeft = Math.max(value - (list ? 25 : 0), 0) + 'pt';
+            }
+            function setHangingIndent(p, value) {
+                p.setAttribute('data-li', value);
+                p.setAttribute('data-nli', value);
+                var list = p.getAttribute('data-lt') !== 'none';
+                p.setAttribute('data-nfi', list ? 0 : -value);
+                p.style.paddingLeft = Math.max(value - (list ? 25 : 0), 0) + 'pt';
+                p.style.textIndent = list ? '0pt' : (-value + 'pt');
             }
             function setList(p, type, ls) {
                 var previous = p.previousElementSibling;
@@ -1611,8 +1607,14 @@ object UdfToHtmlConverter {
                                 p.setAttribute('data-al', value);
                                 p.style.textAlign = ['left', 'center', 'right', 'justify'][value];
                                 p.style.textAlignLast = value === 3 ? 'left' : 'auto';
+                            } else if (command === 'hangingIndent') {
+                                setHangingIndent(p, Math.max(Math.min(value, 18), 0) * 28.3);
+                            } else if (command === 'setIndent') {
+                                setIndent(p, Math.max(Math.min(value, 200), 0));
                             } else if (command === 'indent') {
                                 setIndent(p, Math.max((parseFloat(p.getAttribute('data-li')) || 0) + value, 0));
+                            } else if (command === 'numberStart') {
+                                if (p.getAttribute('data-lt') === 'num') p.setAttribute('data-ns', value);
                             } else {
                                 setList(p, value === '' ? 'none' : command, value);
                             }
@@ -1620,7 +1622,7 @@ object UdfToHtmlConverter {
                         renumber();
                     });
                 }
-                follow();
+                if (command === 'hangingIndent') report(); else follow();
             };
         })();
     """.trimIndent()
@@ -1678,27 +1680,18 @@ object UdfToHtmlConverter {
     fun createEmptyUdfFile(file: File): Boolean {
         return try {
             val xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
-<template>
-    <properties>
-        <pageWidth>595.28</pageWidth>
-        <pageHeight>841.89</pageHeight>
-        <topMargin>56.7</topMargin>
-        <bottomMargin>56.7</bottomMargin>
-        <leftMargin>56.7</leftMargin>
-        <rightMargin>56.7</rightMargin>
-    </properties>
+<template format_id="1.8">
     <content><![CDATA[]]></content>
-    <styles>
-        <style name="default" family="paragraph">
-            <property name="font-family" value="Liberation Serif"/>
-            <property name="font-size" value="12"/>
-        </style>
-    </styles>
-    <elements>
-        <paragraph Alignment="0">
-            <content startOffset="0" length="0"/>
-        </paragraph>
+    <properties>
+        <pageFormat mediaSizeName="1" leftMargin="42.525" rightMargin="42.525" topMargin="42.525" bottomMargin="42.525" paperOrientation="1" headerFOffset="20.0" footerFOffset="20.0" />
+    </properties>
+    <elements resolver="hvl-default">
+        <paragraph><content startOffset="0" length="0" /></paragraph>
     </elements>
+    <styles>
+        <style name="default" description="Geçerli" family="Dialog" size="12" bold="false" italic="false" FONT_ATTRIBUTE_KEY="javax.swing.plaf.FontUIResource[family=Dialog,name=Dialog,style=plain,size=12]" foreground="-13421773" />
+        <style name="hvl-default" family="Times New Roman" size="12" description="Gövde" />
+    </styles>
 </template>"""
             file.parentFile?.mkdirs()
             java.util.zip.ZipOutputStream(file.outputStream()).use { zos ->
@@ -1809,7 +1802,7 @@ object UdfToHtmlConverter {
 
         value("al")?.let { para.setAttribute("Alignment", it) }
         value("lt")?.let { type ->
-            val names = mutableListOf("Numbered", "Bulleted", "NumberType", "BulletType", "ListId", "ListLevel", "Hanging", "FirstLineIndent")
+            val names = mutableListOf("Numbered", "Bulleted", "NumberType", "BulletType", "ListId", "ListLevel", "Hanging", "FirstLineIndent", "NumberStart")
             val attributes = para.attributes
             for (i in 0 until attributes.length) {
                 val name = attributes.item(i).nodeName
@@ -1821,9 +1814,11 @@ object UdfToHtmlConverter {
                 para.setAttribute(if (type == "num") "NumberType" else "BulletType", value("ls") ?: "")
                 para.setAttribute("ListLevel", "1")
                 para.setAttribute("ListId", value("lid") ?: "1")
+                value("ns")?.toIntOrNull()?.takeIf { it > 0 }?.let { para.setAttribute("NumberStart", it.toString()) }
             }
         }
         value("li")?.let { para.setAttribute("LeftIndent", it) }
+        value("fi")?.let { para.setAttribute("FirstLineIndent", it) }
     }
 
     private fun poolSlice(pool: String, el: Element): String {

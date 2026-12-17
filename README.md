@@ -37,12 +37,14 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 - ✅ **Açık kaynak kodlu**
 - ✅ **Hiçbir izin istemez** - bildirim izni dahil, uygulamanın çalışması için herhangi bir Android izni gerekmez
 
-## Imzalama
-Evrak uygulaması ile artık UDF belgelerini e-imzanızı cihazınıza takarak imzalayabilirsiniz. Bunun için type-c dönüşütürü donanımı edinmeniz gerekmektedir.
+## E-imza ile imzalama
+Evrak uygulaması ile artık UDF belgelerini e-imzanızı cihazınıza takarak imzalayabilirsiniz. Bunun için type-c dönüşütürücü donanımı edinmeniz gerekmektedir.
 
 İmzalama özelliğini kullanabilmek için yine kendi geliştirmiş olduğum [e-imzacım](e-imzacim.apk) uygulamasını indirip cihazınıza kurmanız gerekmektedir.
 
 e-imzacım, Evrak uygulamasının içerisinde değil, ayrı bir uygulama olarak sunulmaktadır. Bunun nedeni Evrak uygulamasının açık kaynak kodlu kalması gerekliliğidir. Ancak e-imzacım uygulamasının kaynak kodlarını, bu özelikleri para ile satan veya kullanıcılara reklam gösteren geliştiricilerden uzak tutmak için şimdilik paylaşmayı uygun görmemekteyim.
+
+e-imzacım uygulaması, tek başına çalışabilen bağımsız bir uygulama olmadığı için Play Store'a da eklenememektedir. Bu seneple ancak apk dosyası olarak sunulabilmektedir.
 
 e-imzacım uygulaması, ana ekranda görünmez ve başka uygulamalar tarafından kullanılamaz. Evrak uygulamasında olduğu gibi, internet erişimi izni dahil hiç bir izne ihtiyaç duymaz. Girmiş olduğunuz e-imza şifreniz hiç bir yerde tutulmaz ve saklanmaz.
 
@@ -125,9 +127,13 @@ Evrak uygulaması ile görüntülemiş olduğunuz belgeler, daha sonra kolayca e
 
 Evrak uygulamasının önbelliğinde tutulan dosyalar, uygulamada gerçekleşebilecek bir hata sonucu veya herhangi bir sebeple geri getirilememek üzere silinebilirler. Bu sebeple bu dosyaların mutlaka bir yedeğinin olduğundan emin olun.
 
+e-imzacım uygulaması, UDF dosyalarının eksiksiz ve sorunsuz imzalanmasını garanti etmez.
+
 e-imzacım uygulaması, e-imza şifrenizi hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde bullanılmaz.
 
-e-imzacım uygulamasının da Root ve Jailbreak yapılmış cihazlarda kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
+e-imzacım uygulamasının Root ve Jailbreak yapılmış cihazlarda kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
+
+Evrak ve e-imzacım uygulamaları, geliştiricinin kendi şahsi kullanımı için hobi olarak geliştirilmiştir. Uygulamadan reklam geliri dahil hiç bir kazanç elde edilmemektedir.
 
 Evrak ve e-imzacım uygulamasını indirmek ve kullanmak tamamen kullanıcının sorumluluğundadır. Uygulamanın kullanılmasından kaynaklı zararlardan geliştirici hiç bir şekilde sorumlu tutulamaz.
 
