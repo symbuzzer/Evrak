@@ -131,6 +131,8 @@ e-imzacım uygulaması, UDF dosyalarının eksiksiz ve sorunsuz imzalanmasını 
 
 e-imzacım uygulaması, e-imza şifrenizi hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde bullanılmaz.
 
+e-imzacım uygulaması ile yalnızca Evrak uygulamasından gelen ve emin olduğunuz belgeleri imzalamanız önemle tavsiye olunur.
+
 e-imzacım uygulamasının Root ve Jailbreak yapılmış cihazlarda kullanılması önerilmez. Root ve Jailbreak yapılmış cihazlarda kullanıma ilişkin bütün sorumluluk size aittir.
 
 Evrak ve e-imzacım uygulamaları, geliştiricinin kendi şahsi kullanımı için hobi olarak geliştirilmiştir. Uygulamadan reklam geliri dahil hiç bir kazanç elde edilmemektedir.
