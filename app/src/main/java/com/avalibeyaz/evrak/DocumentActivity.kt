@@ -199,7 +199,8 @@ class DocumentActivity : AppCompatActivity() {
                                 },
                                 onEntryClick = { entryPath, entryName ->
                                     viewModel.ensureEvrak(entryPath, entryName) { evrak ->
-                                        openDocumentTask(context, evrak.path, evrak.name)
+                                        setDocumentTaskDescription(evrak.name)
+                                        navController.navigate("viewer/${Uri.encode(evrak.path)}/${Uri.encode(evrak.name)}")
                                     }
                                 },
                                 viewModel = viewModel
