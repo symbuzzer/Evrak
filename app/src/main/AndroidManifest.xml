@@ -2,7 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="com.avalibeyaz.eimzacim.permission.SIGN_UDF" />
 
     <queries>
         <intent>

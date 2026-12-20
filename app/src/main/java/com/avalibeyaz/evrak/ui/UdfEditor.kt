@@ -698,7 +698,7 @@ fun UdfEditor(
                                 ),
                                 modifier = Modifier
                                     .clickable {
-                                        uriHandler.openUri("https://github.com/symbuzzer/Evrak#e-imza-ile-imzalama")
+                                        uriHandler.openUri("https://play.google.com/store/apps/details?id=com.avalibeyaz.eimzacim")
                                     }
                                     .padding(vertical = 2.dp)
                             )

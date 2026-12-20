@@ -163,7 +163,7 @@ fun AboutDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { uriHandler.openUri("https://github.com/symbuzzer") }
+                        .clickable { uriHandler.openUri("https://play.google.com/store/apps/dev?id=7151352283335148297") }
                 )
             }
         },
