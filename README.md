@@ -2,7 +2,7 @@
 [<img width="220" height="66" src="https://github.com/user-attachments/assets/7c2fadad-e134-4566-a5cb-9f4a0f32732a" />](https://play.google.com/store/apps/details?id=com.avalibeyaz.evrak)
 
 
-**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
+**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını oluşturma, düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
 
 UYAP, CELSE, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Aynı şekilde UDF imzalamak için geliştirilen piyasadaki bir çok uygulama ücretli veya reklamlıdır. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan, ücretsiz ve reklamsız bir şekilde karşılar.  
 
@@ -15,7 +15,7 @@ Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosy
 - **Belge içi arama:** Metin içeren belgelerde kelime araması yapılabilir
 - **Paylaşma ve kaydetme:** Görüntülenen dosyalar istenilen yere kaydedilebilir veya doğrudan başka uygulamalarla paylaşılabilir
 - **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
-- **UDF düzenleme, imzalama, imzaları görüntüleme:** E-imzanızı cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
+- **UDF oluşturma, düzenleme, imzalama, imzaları görüntüleme:** E-imzanızı cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
 - **Sorunsuz Türkçe karakterler:** Özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorunu yok
 - **ZIP ve RAR dosyalarını görüntüleme ve ayıklama:** ZIP ve RAR paketlerinin içeriği görüntülenebilir ve istenilen klasöre ayıklanabilir
 - **Yazdırma:** Bütün dosya türleri (EYP, ZIP ve RAR hariç), Android'in kendi yazdırma özelliği ile doğrudan cihazınızdan yazdırılabilir
