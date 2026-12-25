@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
@@ -579,7 +580,10 @@ fun UdfEditor(
         }
 
         if (showSignatureDialog) {
+            val signatureDetails = signatureInfo?.signatureDetails.orEmpty()
             val signers = signatureInfo?.signers.orEmpty()
+            var selectedSignatureDetail by remember { mutableStateOf<UdfToHtmlConverter.UdfSignatureDetail?>(null) }
+
             AlertDialog(
                 onDismissRequest = { showSignatureDialog = false },
                 title = {
@@ -590,7 +594,7 @@ fun UdfEditor(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (signers.isEmpty()) {
+                        if (signatureDetails.isEmpty() && signers.isEmpty()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -606,11 +610,52 @@ fun UdfEditor(
                                     style = MaterialTheme.typography.bodyLarge
                                 )
                             }
+                        } else if (signatureDetails.isNotEmpty()) {
+                            signatureDetails.forEach { detail ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedSignatureDetail = detail
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2E7D32),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = detail.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                         } else {
                             signers.forEach { signer ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedSignatureDetail = UdfToHtmlConverter.UdfSignatureDetail(
+                                                name = signer,
+                                                subject = "",
+                                                issuer = "",
+                                                serialNumber = "",
+                                                notBefore = "",
+                                                notAfter = "",
+                                                signatureAlgorithm = "",
+                                                version = "",
+                                                publicKeyAlgorithm = ""
+                                            )
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 2.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -620,7 +665,8 @@ fun UdfEditor(
                                     )
                                     Text(
                                         text = signer,
-                                        style = MaterialTheme.typography.bodyLarge
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -707,6 +753,67 @@ fun UdfEditor(
                 },
                 dismissButton = {}
             )
+
+            if (selectedSignatureDetail != null) {
+                val detail = selectedSignatureDetail!!
+                AlertDialog(
+                    onDismissRequest = { selectedSignatureDetail = null },
+                    title = {
+                        Text(
+                            text = detail.name,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (detail.subject.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_subject), value = detail.subject)
+                            }
+                            if (detail.issuer.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_issuer), value = detail.issuer)
+                            }
+                            if (detail.serialNumber.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_serial_number), value = detail.serialNumber)
+                            }
+                            if (detail.notBefore.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_not_before), value = detail.notBefore)
+                            }
+                            if (detail.notAfter.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_not_after), value = detail.notAfter)
+                            }
+                            if (detail.signatureAlgorithm.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_algorithm), value = detail.signatureAlgorithm)
+                            }
+                            if (detail.version.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_version), value = detail.version)
+                            }
+                            if (detail.publicKeyAlgorithm.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_key_info), value = detail.publicKeyAlgorithm)
+                            }
+                            if (detail.rawInfo.isNotBlank()) {
+                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_raw_info), value = detail.rawInfo)
+                            }
+                            if (detail.subject.isBlank() && detail.issuer.isBlank() && detail.rawInfo.isBlank()) {
+                                Text(
+                                    text = stringResource(id = R.string.sig_detail_not_found),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { selectedSignatureDetail = null }) {
+                            Text(text = stringResource(id = R.string.back))
+                        }
+                    },
+                    dismissButton = {}
+                )
+            }
         }
 
         val webViewScrollState = rememberWebViewScrollState()
@@ -1199,5 +1306,20 @@ private fun AlignmentIcon(alignment: Int) {
             val y = size.height * (line + 0.5f) / 4
             drawLine(color, Offset(x, y), Offset(x + width, y), strokeWidth = 2.dp.toPx())
         }
+    }
+}
+
+@Composable
+private fun SignatureDetailRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }

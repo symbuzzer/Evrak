@@ -158,4 +158,15 @@
     <string name="bold_shortcut">K</string>
     <string name="italic_shortcut">T</string>
     <string name="underline_shortcut">A</string>
+    <string name="sig_detail_subject">Sertifika sahibi</string>
+    <string name="sig_detail_issuer">Sertifika veren</string>
+    <string name="sig_detail_serial_number">Seri numarası</string>
+    <string name="sig_detail_not_before">Geçerlilik başlangıcı</string>
+    <string name="sig_detail_not_after">Geçerlilik bitişi</string>
+    <string name="sig_detail_algorithm">İmza algoritması</string>
+    <string name="sig_detail_version">Sürüm</string>
+    <string name="sig_detail_key_info">Anahtar türü / boyutu</string>
+    <string name="sig_detail_raw_info">Ham bilgi</string>
+    <string name="sig_detail_not_found">Bu imzaya ait ek detay bulunamadı</string>
+    <string name="unknown_signature">Bilinmeyen imza</string>
 </resources>

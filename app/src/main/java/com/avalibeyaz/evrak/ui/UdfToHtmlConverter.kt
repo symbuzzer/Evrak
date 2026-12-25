@@ -10,9 +10,23 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 object UdfToHtmlConverter {
 
+    data class UdfSignatureDetail(
+        val name: String,
+        val subject: String,
+        val issuer: String,
+        val serialNumber: String,
+        val notBefore: String,
+        val notAfter: String,
+        val signatureAlgorithm: String,
+        val version: String,
+        val publicKeyAlgorithm: String,
+        val rawInfo: String = ""
+    )
+
     data class UdfSignatureInfo(
         val hasSignature: Boolean,
-        val signers: List<String> = emptyList()
+        val signers: List<String> = emptyList(),
+        val signatureDetails: List<UdfSignatureDetail> = emptyList()
     )
 
     data class UdfBody(
@@ -36,8 +50,9 @@ object UdfToHtmlConverter {
                 } ?: return UdfSignatureInfo(hasSignature = false)
 
                 val signBytes = zip.getInputStream(signEntry).use { it.readBytes() }
-                val signers = parseSignersFromBytes(signBytes)
-                UdfSignatureInfo(hasSignature = true, signers = signers)
+                val details = parseSignatureDetailsFromBytes(signBytes)
+                val signers = details.map { it.name }
+                UdfSignatureInfo(hasSignature = true, signers = signers, signatureDetails = details)
             }
         } catch (_: Exception) {
             UdfSignatureInfo(hasSignature = false)
@@ -45,36 +60,91 @@ object UdfToHtmlConverter {
     }
 
     private fun parseSignersFromBytes(bytes: ByteArray): List<String> {
-        val signers = mutableListOf<String>()
+        return parseSignatureDetailsFromBytes(bytes).map { it.name }
+    }
+
+    private fun parseSignatureDetailsFromBytes(bytes: ByteArray): List<UdfSignatureDetail> {
+        val details = mutableListOf<UdfSignatureDetail>()
         try {
             val cf = java.security.cert.CertificateFactory.getInstance("X.509")
             val certs = cf.generateCertificates(bytes.inputStream())
             for (cert in certs) {
                 val x509 = cert as? java.security.cert.X509Certificate ?: continue
                 if (x509.basicConstraints < 0) {
-                    val cn = extractCnFromDn(x509.subjectX500Principal.name) ?: extractCnFromDn(x509.subjectDN.name)
-                    if (!cn.isNullOrBlank()) {
-                        signers.add(cn)
-                    }
+                    val subject = x509.subjectX500Principal.name.ifBlank { x509.subjectDN?.name ?: "" }
+                    val issuer = x509.issuerX500Principal.name.ifBlank { x509.issuerDN?.name ?: "" }
+                    val cn = extractCnFromDn(subject) ?: extractCnFromDn(x509.subjectDN?.name.orEmpty()) ?: "Bilinmeyen İmza"
+                    val serialNumber = x509.serialNumber?.toString(16)?.uppercase() ?: ""
+                    val notBefore = x509.notBefore?.toString() ?: ""
+                    val notAfter = x509.notAfter?.toString() ?: ""
+                    val sigAlg = x509.sigAlgName ?: ""
+                    val version = "v${x509.version}"
+                    val pubKeyAlg = x509.publicKey?.algorithm ?: ""
+                    val pubKeySize = try {
+                        (x509.publicKey as? java.security.interfaces.RSAKey)?.modulus?.bitLength()?.let { " ($it bit)" } ?: ""
+                    } catch (_: Exception) { "" }
+
+                    details.add(
+                        UdfSignatureDetail(
+                            name = cn,
+                            subject = subject,
+                            issuer = issuer,
+                            serialNumber = serialNumber,
+                            notBefore = notBefore,
+                            notAfter = notAfter,
+                            signatureAlgorithm = sigAlg,
+                            version = version,
+                            publicKeyAlgorithm = "$pubKeyAlg$pubKeySize"
+                        )
+                    )
                 }
             }
         } catch (_: Exception) {
         }
 
-        if (signers.isEmpty()) {
+        if (details.isEmpty()) {
             try {
                 val text = bytes.toString(Charsets.UTF_8)
                 val matches = Regex("""CN\s*=\s*([^,\r\n\t]+)""", RegexOption.IGNORE_CASE).findAll(text)
                 for (match in matches) {
                     val name = match.groupValues[1].trim()
                     if (name.isNotEmpty() && !isKnownCaName(name)) {
-                        signers.add(name)
+                        details.add(
+                            UdfSignatureDetail(
+                                name = name,
+                                subject = "CN=$name",
+                                issuer = "",
+                                serialNumber = "",
+                                notBefore = "",
+                                notAfter = "",
+                                signatureAlgorithm = "",
+                                version = "",
+                                publicKeyAlgorithm = "",
+                                rawInfo = text
+                            )
+                        )
                     }
+                }
+                if (details.isEmpty() && text.isNotBlank()) {
+                    details.add(
+                        UdfSignatureDetail(
+                            name = "E-İmza",
+                            subject = "",
+                            issuer = "",
+                            serialNumber = "",
+                            notBefore = "",
+                            notAfter = "",
+                            signatureAlgorithm = "",
+                            version = "",
+                            publicKeyAlgorithm = "",
+                            rawInfo = text
+                        )
+                    )
                 }
             } catch (_: Exception) {}
         }
 
-        return signers.distinct()
+        return details.distinctBy { it.name + it.serialNumber }
     }
 
     private fun extractCnFromDn(dn: String): String? {
