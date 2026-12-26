@@ -655,9 +655,7 @@ fun DocumentEditor(
                                         .clickable {
                                             selectedSignatureDetail = UdfToHtmlConverter.UdfSignatureDetail(
                                                 name = signer,
-                                                subject = "",
                                                 issuer = "",
-                                                serialNumber = "",
                                                 notBefore = "",
                                                 notAfter = "",
                                                 signatureAlgorithm = "",
@@ -781,14 +779,8 @@ fun DocumentEditor(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (detail.subject.isNotBlank()) {
-                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_subject), value = detail.subject)
-                            }
                             if (detail.issuer.isNotBlank()) {
                                 SignatureDetailRow(label = stringResource(id = R.string.sig_detail_issuer), value = detail.issuer)
-                            }
-                            if (detail.serialNumber.isNotBlank()) {
-                                SignatureDetailRow(label = stringResource(id = R.string.sig_detail_serial_number), value = detail.serialNumber)
                             }
                             if (detail.notBefore.isNotBlank()) {
                                 SignatureDetailRow(label = stringResource(id = R.string.sig_detail_not_before), value = detail.notBefore)
@@ -808,7 +800,14 @@ fun DocumentEditor(
                             if (detail.rawInfo.isNotBlank()) {
                                 SignatureDetailRow(label = stringResource(id = R.string.sig_detail_raw_info), value = detail.rawInfo)
                             }
-                            if (detail.subject.isBlank() && detail.issuer.isBlank() && detail.rawInfo.isBlank()) {
+                            val hasAnyDetail = detail.issuer.isNotBlank() ||
+                                    detail.notBefore.isNotBlank() ||
+                                    detail.notAfter.isNotBlank() ||
+                                    detail.signatureAlgorithm.isNotBlank() ||
+                                    detail.version.isNotBlank() ||
+                                    detail.publicKeyAlgorithm.isNotBlank() ||
+                                    detail.rawInfo.isNotBlank()
+                            if (!hasAnyDetail) {
                                 Text(
                                     text = stringResource(id = R.string.sig_detail_not_found),
                                     style = MaterialTheme.typography.bodyMedium

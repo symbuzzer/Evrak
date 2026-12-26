@@ -12,9 +12,7 @@ object UdfToHtmlConverter {
 
     data class UdfSignatureDetail(
         val name: String,
-        val subject: String,
         val issuer: String,
-        val serialNumber: String,
         val notBefore: String,
         val notAfter: String,
         val signatureAlgorithm: String,
@@ -74,7 +72,6 @@ object UdfToHtmlConverter {
                     val subject = x509.subjectX500Principal.name.ifBlank { x509.subjectDN?.name ?: "" }
                     val issuer = x509.issuerX500Principal.name.ifBlank { x509.issuerDN?.name ?: "" }
                     val cn = extractCnFromDn(subject) ?: extractCnFromDn(x509.subjectDN?.name.orEmpty()) ?: "Bilinmeyen İmza"
-                    val serialNumber = x509.serialNumber?.toString(16)?.uppercase() ?: ""
                     val notBefore = x509.notBefore?.toString() ?: ""
                     val notAfter = x509.notAfter?.toString() ?: ""
                     val sigAlg = x509.sigAlgName ?: ""
@@ -87,9 +84,7 @@ object UdfToHtmlConverter {
                     details.add(
                         UdfSignatureDetail(
                             name = cn,
-                            subject = subject,
                             issuer = issuer,
-                            serialNumber = serialNumber,
                             notBefore = notBefore,
                             notAfter = notAfter,
                             signatureAlgorithm = sigAlg,
@@ -112,9 +107,7 @@ object UdfToHtmlConverter {
                         details.add(
                             UdfSignatureDetail(
                                 name = name,
-                                subject = "CN=$name",
                                 issuer = "",
-                                serialNumber = "",
                                 notBefore = "",
                                 notAfter = "",
                                 signatureAlgorithm = "",
@@ -129,9 +122,7 @@ object UdfToHtmlConverter {
                     details.add(
                         UdfSignatureDetail(
                             name = "E-İmza",
-                            subject = "",
                             issuer = "",
-                            serialNumber = "",
                             notBefore = "",
                             notAfter = "",
                             signatureAlgorithm = "",
@@ -144,7 +135,7 @@ object UdfToHtmlConverter {
             } catch (_: Exception) {}
         }
 
-        return details.distinctBy { it.name + it.serialNumber }
+        return details.distinctBy { it.name + it.issuer + it.notBefore }
     }
 
     private fun extractCnFromDn(dn: String): String? {
