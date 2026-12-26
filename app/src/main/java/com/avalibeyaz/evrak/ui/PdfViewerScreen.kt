@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
@@ -93,7 +94,8 @@ fun PdfViewerScreen(
     onRenameClick: (String) -> Unit = {},
     enableSearch: Boolean = true,
     onDeleteClick: (() -> Unit)? = null,
-    originalFilePath: String? = null
+    originalFilePath: String? = null,
+    onEditClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(true) }
@@ -211,6 +213,11 @@ fun PdfViewerScreen(
                                         tint = if (isSearchOpen) MaterialTheme.colorScheme.primary else LocalContentColor.current
                                     )
                                 }
+                            }
+                        }
+                        if (onEditClick != null) {
+                            IconButton(onClick = onEditClick) {
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(id = R.string.edit))
                             }
                         }
                         TooltipBox(

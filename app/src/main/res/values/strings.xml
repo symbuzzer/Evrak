@@ -22,6 +22,7 @@
     <string name="create_new_document">Create new document</string>
     <string name="document_name">Document name</string>
     <string name="udf_checkbox_label">UDF</string>
+    <string name="docx_checkbox_label">Word (DOCX)</string>
     <string name="opened_with_evrak">Opened with Evrak</string>
     <string name="no_other_apps">No other app available to view this file</string>
 
@@ -169,4 +170,18 @@
     <string name="sig_detail_raw_info">Raw information</string>
     <string name="sig_detail_not_found">No additional details found for this signature</string>
     <string name="unknown_signature">Unknown signature</string>
+    <string name="text_color">Color</string>
+    <string name="highlight">Highlight</string>
+    <string name="color_none">None</string>
+    <string name="color_black">Black</string>
+    <string name="color_red">Red</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_green">Green</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_gray">Gray</string>
+    <string name="color_lime">Green</string>
+    <string name="color_turquoise">Turquoise</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_yellow">Yellow</string>
 </resources>

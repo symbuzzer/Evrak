@@ -22,6 +22,7 @@
     <string name="create_new_document">Yeni belge oluştur</string>
     <string name="document_name">Belge adı</string>
     <string name="udf_checkbox_label">UDF</string>
+    <string name="docx_checkbox_label">Word (DOCX)</string>
     <string name="opened_with_evrak">Evrak ile açıldı</string>
     <string name="no_other_apps">Bu dosyayı görüntüleyebilecek başka bir uygulama yok</string>
 
@@ -169,4 +170,18 @@
     <string name="sig_detail_raw_info">Ham bilgi</string>
     <string name="sig_detail_not_found">Bu imzaya ait ek detay bulunamadı</string>
     <string name="unknown_signature">Bilinmeyen imza</string>
+    <string name="text_color">Renk</string>
+    <string name="highlight">Vurgu</string>
+    <string name="color_none">Yok</string>
+    <string name="color_black">Siyah</string>
+    <string name="color_red">Kırmızı</string>
+    <string name="color_blue">Mavi</string>
+    <string name="color_green">Yeşil</string>
+    <string name="color_orange">Turuncu</string>
+    <string name="color_purple">Mor</string>
+    <string name="color_gray">Gri</string>
+    <string name="color_lime">Yeşil</string>
+    <string name="color_turquoise">Turkuaz</string>
+    <string name="color_pink">Pembe</string>
+    <string name="color_yellow">Sarı</string>
 </resources>

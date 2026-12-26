@@ -59,6 +59,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -73,7 +75,7 @@ import kotlin.coroutines.resume
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UdfEditor(
+fun DocumentEditor(
     filePath: String,
     displayName: String,
     onBackClick: () -> Unit,
@@ -81,7 +83,8 @@ fun UdfEditor(
     onSaveClick: (() -> Unit)? = null,
     onRenameClick: (String) -> Unit = {},
     onDeleteClick: (() -> Unit)? = null,
-    initialEditMode: Boolean = false
+    initialEditMode: Boolean = false,
+    onEditFinished: ((saved: Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,6 +122,7 @@ fun UdfEditor(
             isFullScreen = false
         } else if (isEditMode) {
             isEditMode = false
+            onEditFinished?.invoke(false)
         }
     }
 
@@ -156,8 +160,9 @@ fun UdfEditor(
                     return@withContext
                 }
 
-                signatureInfo = UdfToHtmlConverter.readUdfSignatureInfo(file)
-                val convertedHtml = UdfToHtmlConverter.convertUdfToHtml(file, context)
+                val format = DocumentFormat.of(file)
+                signatureInfo = format.signature(file)
+                val convertedHtml = format.toHtml(file, context)
                 if (convertedHtml.isBlank()) {
                     withContext(Dispatchers.Main) {
                         loadError = FileErrorUtils.getStandardizedErrorMessage(context, "conversion_error")
@@ -274,7 +279,10 @@ fun UdfEditor(
                             )
                         },
                         navigationIcon = {
-                            IconButton(onClick = { isEditMode = false }) {
+                            IconButton(onClick = {
+                                isEditMode = false
+                                onEditFinished?.invoke(false)
+                            }) {
                                 Icon(Icons.Default.Close, contentDescription = stringResource(id = R.string.cancel))
                             }
                         },
@@ -309,14 +317,16 @@ fun UdfEditor(
                                             } else {
                                                 withContext(Dispatchers.IO) {
                                                     val file = File(filePath)
-                                                    val success = UdfToHtmlConverter.updateUdfFileWithBlocks(file, editedBlocks)
+                                                    val format = DocumentFormat.of(file)
+                                                    val success = format.save(file, editedBlocks)
                                                     if (success) {
-                                                        val refreshedHtml = UdfToHtmlConverter.convertUdfToHtml(file, context)
+                                                        val refreshedHtml = format.toHtml(file, context)
                                                         withContext(Dispatchers.Main) {
                                                             htmlContent = refreshedHtml.ifBlank { htmlContent }
                                                             signatureInfo = UdfToHtmlConverter.UdfSignatureInfo(hasSignature = false)
                                                             isEditMode = false
                                                             Toast.makeText(context.applicationContext, R.string.save_success, Toast.LENGTH_SHORT).show()
+                                                            onEditFinished?.invoke(true)
                                                         }
                                                     } else {
                                                         withContext(Dispatchers.Main) {
@@ -826,10 +836,16 @@ fun UdfEditor(
                 .imePadding()
         ) {
             if (isEditMode) {
+              Surface(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
+               Column {
                 UdfFormatToolbar(
                     state = formatState,
                     onSetNumber = { showNumberDialog = true }
                 ) { script ->
+                    webViewInstance?.requestFocus()
+                    webViewInstance?.evaluateJavascript(script, null)
+                }
+                UdfFontToolbar(state = formatState) { script ->
                     webViewInstance?.requestFocus()
                     webViewInstance?.evaluateJavascript(script, null)
                 }
@@ -839,6 +855,8 @@ fun UdfEditor(
                         webViewInstance?.evaluateJavascript("udfCmd('hangingIndent', $value)", null)
                     }
                 )
+               }
+              }
             }
 
             if (isSearchOpen && !isFullScreen && !isEditMode) {
@@ -874,7 +892,8 @@ fun UdfEditor(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .weight(1f),
+                    .weight(1f)
+                    .clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
@@ -979,7 +998,7 @@ fun UdfEditor(
                             webView.isFocusable = true
                             webView.isFocusableInTouchMode = true
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().clipToBounds()
                     )
 
                     if (!isEditMode) {
@@ -1103,7 +1122,11 @@ private data class UdfFormatState(
     val listType: String = "none",
     val listStyle: String = "",
     val listNumber: Int = 1,
-    val leftIndent: Float = 0f
+    val leftIndent: Float = 0f,
+    val font: String = "Times New Roman",
+    val size: Int = 12,
+    val color: String = "",
+    val mark: String = ""
 )
 
 private class UdfEditorBridge(
@@ -1117,7 +1140,9 @@ private class UdfEditorBridge(
             UdfFormatState(
                 o.optBoolean("b"), o.optBoolean("i"), o.optBoolean("u"),
                 o.optInt("al"), o.optString("lt"), o.optString("ls"), o.optInt("ln", 1),
-                o.optDouble("li", 0.0).toFloat()
+                o.optDouble("li", 0.0).toFloat(),
+                o.optString("f", "Times New Roman"), o.optInt("z", 12),
+                o.optString("c"), o.optString("h")
             )
         } catch (_: Exception) {
             return
@@ -1159,10 +1184,12 @@ private fun udfFileName(name: String): String {
     return name.replace(Regex("(\\.udf)+$", RegexOption.IGNORE_CASE), "") + ".udf"
 }
 
+private fun toolbarColor(hex: String?): Color =
+    if (hex.isNullOrEmpty()) Color.Unspecified else Color(android.graphics.Color.parseColor(hex))
+
 @Composable
-private fun UdfFormatToolbar(
+private fun UdfFontToolbar(
     state: UdfFormatState,
-    onSetNumber: () -> Unit,
     onCommand: (String) -> Unit
 ) {
     Row(
@@ -1175,6 +1202,61 @@ private fun UdfFormatToolbar(
         ToolbarButton({ onCommand("udfCmd('bold')") }, state.bold) { Text(stringResource(id = R.string.bold_shortcut), fontWeight = FontWeight.Bold) }
         ToolbarButton({ onCommand("udfCmd('italic')") }, state.italic) { Text(stringResource(id = R.string.italic_shortcut), fontStyle = FontStyle.Italic) }
         ToolbarButton({ onCommand("udfCmd('underline')") }, state.underline) { Text(stringResource(id = R.string.underline_shortcut), textDecoration = TextDecoration.Underline) }
+        ToolbarMenu(
+            label = state.font,
+            selected = state.font,
+            options = listOf("Times New Roman", "Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Tahoma", "Verdana").map { it to it },
+            highlight = false
+        ) { onCommand("udfCmd('f', '$it')") }
+        ToolbarMenu(
+            label = state.size.toString(),
+            selected = state.size.toString(),
+            options = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48).map { it.toString() to it.toString() },
+            highlight = false
+        ) { onCommand("udfCmd('z', '$it')") }
+        ToolbarMenu(
+            label = stringResource(id = R.string.text_color),
+            selected = null,
+            labelColor = toolbarColor(state.color.takeIf { it != "#000000" }),
+            options = listOf(
+                stringResource(id = R.string.color_black) to "#000000",
+                stringResource(id = R.string.color_red) to "#FF0000",
+                stringResource(id = R.string.color_blue) to "#0000FF",
+                stringResource(id = R.string.color_green) to "#008000",
+                stringResource(id = R.string.color_orange) to "#FF8000",
+                stringResource(id = R.string.color_purple) to "#800080",
+                stringResource(id = R.string.color_gray) to "#808080"
+            )
+        ) { onCommand("udfCmd('c', '$it')") }
+        ToolbarMenu(
+            label = stringResource(id = R.string.highlight),
+            selected = null,
+            labelColor = toolbarColor(state.mark),
+            options = listOf(
+                stringResource(id = R.string.color_none) to "",
+                stringResource(id = R.string.color_yellow) to "#FFFF00",
+                stringResource(id = R.string.color_lime) to "#00FF00",
+                stringResource(id = R.string.color_turquoise) to "#00FFFF",
+                stringResource(id = R.string.color_pink) to "#FF00FF",
+                stringResource(id = R.string.color_red) to "#FF0000",
+                stringResource(id = R.string.color_blue) to "#0000FF"
+            )
+        ) { onCommand("udfCmd('h', '$it')") }
+    }
+}
+
+@Composable
+private fun UdfFormatToolbar(
+    state: UdfFormatState,
+    onSetNumber: () -> Unit,
+    onCommand: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         for (alignment in 0..3) {
             ToolbarButton({ onCommand("udfCmd('align', $alignment)") }, state.align == alignment) { AlignmentIcon(alignment) }
         }
@@ -1262,12 +1344,14 @@ private fun ToolbarMenu(
     label: String,
     selected: String?,
     options: List<Pair<String, String>>,
+    highlight: Boolean = true,
+    labelColor: Color = Color.Unspecified,
     onSelect: (String) -> Unit
 ) {
     val selectedTitle = options.firstOrNull { it.second == selected }?.first
     var expanded by remember { mutableStateOf(false) }
     Box {
-        ToolbarButton({ expanded = true }, selected != null) { Text("${selectedTitle ?: label} ▾") }
+        ToolbarButton({ expanded = true }, highlight && selected != null) { Text("${selectedTitle ?: label} ▾", color = labelColor) }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },

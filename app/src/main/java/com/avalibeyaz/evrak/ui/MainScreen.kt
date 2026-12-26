@@ -1004,7 +1004,7 @@ fun MainScreen(
                     )
                 }
 
-                if (selectedEvrak!!.path.endsWith(".udf", true)) {
+                if (selectedEvrak!!.path.endsWith(".udf", true) || selectedEvrak!!.path.endsWith(".docx", true)) {
                     OptionItem(
                         icon = Icons.Default.Edit,
                         label = stringResource(id = R.string.edit),
@@ -1210,7 +1210,7 @@ fun MainScreen(
                 )
             )
         }
-        val isUdfChecked = true
+        var isUdfSelected by remember(showNewDocumentDialog) { mutableStateOf(true) }
         val focusRequester = remember { FocusRequester() }
         val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -1236,21 +1236,26 @@ fun MainScreen(
                             .focusRequester(focusRequester)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = true,
-                            onCheckedChange = null,
-                            enabled = false
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(id = R.string.udf_checkbox_label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
+                    listOf(
+                        true to R.string.udf_checkbox_label,
+                        false to R.string.docx_checkbox_label
+                    ).forEach { (isUdfOption, labelId) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isUdfSelected = isUdfOption }
+                        ) {
+                            Checkbox(
+                                checked = isUdfSelected == isUdfOption,
+                                onCheckedChange = { isUdfSelected = isUdfOption }
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(id = labelId),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
                 }
             },
@@ -1259,17 +1264,20 @@ fun MainScreen(
                     onClick = {
                         val documentName = textFieldValue.text.trim()
                         if (documentName.isNotBlank()) {
-                            if (isUdfChecked) {
-                                val finalFileName = if (documentName.endsWith(".udf", ignoreCase = true)) {
-                                    documentName
-                                } else {
-                                    "$documentName.udf"
-                                }
-                                val cacheDir = context.evrakCacheDir()
-                                val targetFile = File(cacheDir, finalFileName)
-                                if (UdfToHtmlConverter.createEmptyUdfFile(targetFile)) {
-                                    onNewDocumentCreated(targetFile.absolutePath, finalFileName)
-                                }
+                            val extension = if (isUdfSelected) ".udf" else ".docx"
+                            val finalFileName = if (documentName.endsWith(extension, ignoreCase = true)) {
+                                documentName
+                            } else {
+                                "$documentName$extension"
+                            }
+                            val targetFile = File(context.evrakCacheDir(), finalFileName)
+                            val created = if (isUdfSelected) {
+                                UdfToHtmlConverter.createEmptyUdfFile(targetFile)
+                            } else {
+                                DocxHtml.createEmpty(targetFile)
+                            }
+                            if (created) {
+                                onNewDocumentCreated(targetFile.absolutePath, finalFileName)
                             }
                         }
                         showNewDocumentDialog = false

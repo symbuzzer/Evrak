@@ -335,7 +335,7 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                     )
                 }
                 isUdf -> {
-                    UdfEditor(
+                    DocumentEditor(
                         filePath = filePath,
                         displayName = displayName,
                         onBackClick = onBackSafe,

@@ -378,14 +378,18 @@ private fun DocumentViewerContent(
             )
         }
         isOffice -> {
-            WordToPdfLoader(
-                filePath = filePath,
-                displayName = displayName,
-                onBackClick = onBack,
-                onShareClick = onShare,
-                onRenameClick = onRename,
-                onDeleteClick = onDelete
-            )
+            if (filePath.endsWith(".docx", true)) {
+                DocxScreen(filePath, displayName, editMode, onBack, onShare, onRename, onDelete)
+            } else {
+                WordToPdfLoader(
+                    filePath = filePath,
+                    displayName = displayName,
+                    onBackClick = onBack,
+                    onShareClick = onShare,
+                    onRenameClick = onRename,
+                    onDeleteClick = onDelete
+                )
+            }
         }
         isExcel -> {
             OfficeToHtmlLoader(
@@ -408,7 +412,7 @@ private fun DocumentViewerContent(
             )
         }
         isUdf -> {
-            UdfEditor(
+            DocumentEditor(
                 filePath = filePath,
                 displayName = displayName,
                 onBackClick = onBack,

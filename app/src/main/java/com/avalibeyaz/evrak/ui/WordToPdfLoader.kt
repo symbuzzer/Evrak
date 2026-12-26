@@ -27,7 +27,8 @@ fun WordToPdfLoader(
     onBackClick: () -> Unit,
     onShareClick: () -> Unit,
     onRenameClick: (String) -> Unit = {},
-    onDeleteClick: (() -> Unit)? = null
+    onDeleteClick: (() -> Unit)? = null,
+    onEditClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,7 +184,8 @@ fun WordToPdfLoader(
             onSaveClick = { showFormatDialog = "save" },
             onRenameClick = onRenameClick,
             onDeleteClick = onDeleteClick,
-            originalFilePath = filePath
+            originalFilePath = filePath,
+            onEditClick = onEditClick
         )
     } else {
         Scaffold(

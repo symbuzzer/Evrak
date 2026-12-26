@@ -1354,6 +1354,11 @@ object UdfToHtmlConverter {
                         if (getComputedStyle(x).textDecorationLine.indexOf('underline') >= 0) u = true;
                     }
                     s.u = u;
+                    for (var y = node; y && y.getAttribute('data-p') === null && y !== document.body; y = y.parentNode) {
+                        ['f', 'z', 'c', 'h'].forEach(function (k) {
+                            if (s[k] === undefined && y.getAttribute('data-' + k) !== null) s[k] = y.getAttribute('data-' + k);
+                        });
+                    }
                 }
                 cur.s.push(s);
             }
@@ -1443,7 +1448,7 @@ object UdfToHtmlConverter {
         (function () {
             if (window.udfCmd) return;
             var style = document.createElement('style');
-            style.textContent = 'html{height:auto!important}body{display:block!important;min-height:0!important;padding-bottom:50vh!important}.udf-page{outline:none;white-space:pre-wrap;tab-size:72pt}';
+            style.textContent = 'html{height:auto!important}body{display:block!important;min-height:0!important;padding-bottom:50vh!important}.udf-page{outline:none;white-space:pre-wrap;tab-size:72pt;font-family:"Times New Roman","Liberation Serif",serif;font-size:12pt}';
             document.head.appendChild(style);
             document.querySelectorAll('.udf-page').forEach(function (page) { page.contentEditable = 'true'; });
             document.querySelectorAll('.udf-verification-bar').forEach(function (bar) { bar.contentEditable = 'false'; });
@@ -1516,6 +1521,18 @@ object UdfToHtmlConverter {
                 UdfBridge.onCaret(rect.left + window.scrollX, rect.top + window.scrollY, rect.bottom + window.scrollY,
                     root.scrollWidth, root.scrollHeight);
             }
+            function rgbHex(value) {
+                var m = value.match(/[0-9.]+/g);
+                if (!m || (m.length > 3 && Number(m[3]) === 0)) return '';
+                return '#' + m.slice(0, 3).map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join('').toUpperCase();
+            }
+            function backgroundAt(el) {
+                for (var x = el; x && x.getAttribute('data-p') === null && !x.classList.contains('udf-page'); x = x.parentElement) {
+                    var color = rgbHex(getComputedStyle(x).backgroundColor);
+                    if (color) return color;
+                }
+                return '';
+            }
             function report() {
                 var s = window.getSelection();
                 if (!window.UdfBridge || !s.rangeCount || !hostOf(s.anchorNode)) return;
@@ -1526,6 +1543,10 @@ object UdfToHtmlConverter {
                     b: document.queryCommandState('bold'),
                     i: document.queryCommandState('italic'),
                     u: document.queryCommandState('underline'),
+                    f: getComputedStyle(el).fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+                    z: Math.round(parseFloat(getComputedStyle(el).fontSize) * 0.75),
+                    c: rgbHex(getComputedStyle(el).color),
+                    h: backgroundAt(el),
                     al: align === 'center' ? 1 : align === 'right' ? 2 : align === 'justify' ? 3 : 0,
                     lt: p ? p.getAttribute('data-lt') : 'none',
                     ls: p ? p.getAttribute('data-ls') : '',
@@ -1754,10 +1775,99 @@ object UdfToHtmlConverter {
                 });
                 renumber();
             });
+            var chosen = {};
+            var props = { f: 'fontFamily', z: 'fontSize', c: 'color', h: 'backgroundColor' };
+            function css(k, v) {
+                if (k === 'f') return "'" + v + "'";
+                if (k === 'z') return v + 'pt';
+                return v || 'transparent';
+            }
+            function applyMarks() {
+                var found = [];
+                document.querySelectorAll('.udf-page font, .udf-page [style*="background-color"]').forEach(function (e) {
+                    if (e.getAttribute('size') === '7') { e.removeAttribute('size'); found.push([e, 'z']); }
+                    if (e.getAttribute('face') === 'udfFont') { e.removeAttribute('face'); found.push([e, 'f']); }
+                    if (e.getAttribute('color') === '#010203') { e.removeAttribute('color'); found.push([e, 'c']); }
+                    if (e.style.backgroundColor === 'rgb(3, 2, 1)') found.push([e, 'h']);
+                });
+                found.forEach(function (item) {
+                    var e = item[0], k = item[1];
+                    if (chosen[k] === undefined) return;
+                    e.setAttribute('data-' + k, chosen[k]);
+                    e.style[props[k]] = css(k, chosen[k]);
+                    e.querySelectorAll('*').forEach(function (child) {
+                        child.removeAttribute('data-' + k);
+                        if (child.getAttribute('data-k') !== 'skip') child.style[props[k]] = css(k, chosen[k]);
+                    });
+                });
+            }
+            document.addEventListener('input', applyMarks);
+            function caretElement() {
+                var s = window.getSelection();
+                if (!s.rangeCount) return null;
+                var el = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement;
+                return el && el.closest('.udf-page') ? el : null;
+            }
+            function markCaret(k, v) {
+                var el = caretElement();
+                if (!el) return;
+                var s = window.getSelection();
+                var mark = el.closest('[data-mark]');
+                if (!mark || mark.textContent !== '\u200b') {
+                    mark = document.createElement('span');
+                    mark.setAttribute('data-mark', '');
+                    mark.textContent = '\u200b';
+                    s.getRangeAt(0).insertNode(mark);
+                }
+                mark.setAttribute('data-' + k, v);
+                mark.style[props[k]] = css(k, v);
+                var range = document.createRange();
+                range.setStart(mark.firstChild, 1);
+                range.collapse(true);
+                s.removeAllRanges();
+                s.addRange(range);
+            }
+            var kept = null;
+            document.addEventListener('beforeinput', function (event) {
+                var el = caretElement();
+                if (!el || event.inputType.indexOf('delete') !== 0) { kept = null; return; }
+                var style = getComputedStyle(el);
+                kept = {
+                    f: style.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+                    z: String(Math.round(parseFloat(style.fontSize) * 0.75))
+                };
+                ['c', 'h'].forEach(function (k) {
+                    var owner = el.closest('[data-' + k + ']');
+                    if (owner) kept[k] = owner.getAttribute('data-' + k);
+                });
+            });
+            document.addEventListener('input', function (event) {
+                var el = caretElement();
+                if (!el || !kept || event.inputType.indexOf('delete') !== 0) return;
+                var p = el.closest('[data-p]') || el;
+                var content = p.querySelector('.udf-list-content') || p;
+                if (content.textContent.replace(/\u200b/g, '')) return;
+                Object.keys(kept).forEach(function (k) { markCaret(k, kept[k]); });
+                follow();
+            });
             window.udfCmd = function (command, value) {
                 if (!restore()) return;
                 if (command === 'bold' || command === 'italic' || command === 'underline') {
                     document.execCommand(command);
+                } else if (props[command]) {
+                    chosen[command] = value;
+                    if (window.getSelection().isCollapsed) {
+                        markCaret(command, value);
+                        saved = window.getSelection().getRangeAt(0).cloneRange();
+                        follow();
+                        return;
+                    }
+                    if (command === 'z') document.execCommand('fontSize', false, '7');
+                    else if (command === 'f') document.execCommand('fontName', false, 'udfFont');
+                    else if (command === 'c') document.execCommand('foreColor', false, '#010203');
+                    else document.execCommand('hiliteColor', false, '#030201');
+                    applyMarks();
+                    follow();
                 } else if (command === 'tab') {
                     insertTab();
                 } else {
@@ -2046,7 +2156,7 @@ object UdfToHtmlConverter {
         fun appendText(source: Element?, text: String) {
             if (text.isEmpty()) return
             val current = lastRun
-            val key = listOf("b", "i", "u").joinToString { format?.optBoolean(it).toString() }
+            val key = listOf("b", "i", "u", "f", "z", "c", "h").joinToString { format?.optString(it).orEmpty() }
             if (current != null && source === lastSource && key == lastFormat) {
                 newTexts[current] = newTexts[current].orEmpty() + text
                 return
@@ -2056,6 +2166,16 @@ object UdfToHtmlConverter {
                 listOf("b" to "bold", "i" to "italic", "u" to "underline").forEach { (k, name) ->
                     if (f.has(k)) {
                         if (f.optBoolean(k)) run.setAttribute(name, "true") else run.removeAttribute(name)
+                    }
+                }
+            }
+            format?.let { f ->
+                if (f.has("f")) run.setAttribute("family", f.getString("f"))
+                if (f.has("z")) run.setAttribute("size", f.getString("z"))
+                listOf("c" to "foreground", "h" to "background").forEach { (k, name) ->
+                    if (f.has(k)) {
+                        val rgb = f.getString(k).removePrefix("#").toIntOrNull(16)
+                        if (rgb != null) run.setAttribute(name, (rgb or (0xFF shl 24)).toString()) else run.removeAttribute(name)
                     }
                 }
             }
