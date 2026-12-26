@@ -38,7 +38,7 @@ object DocxHtml {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private class Run(val node: Element, val text: String, val atom: Boolean, val b: Boolean, val i: Boolean, val u: Boolean, val css: String)
-    private class Para(val runs: List<Run>, val align: Int, val type: String, val style: String, val id: String, val left: Double, val first: Double)
+    private class Para(val runs: List<Run>, val align: Int, val type: String, val style: String, val id: String, val left: Double, val first: Double, val tabs: String)
 
     private class Docx(file: File) {
         val parts = LinkedHashMap<String, ByteArray>()
@@ -57,6 +57,8 @@ object DocxHtml {
         val defaultStyle = byId.values.firstOrNull { it.getAttribute("w:type") == "paragraph" && it.getAttribute("w:default") == "1" }
             ?.getAttribute("w:styleId")
         val paragraphs = document.all("w:p")
+        val tabStep = xml("word/settings.xml")?.all("w:defaultTabStop")?.firstOrNull()?.value()?.toDoubleOrNull()
+            ?.takeIf { it > 0 }?.div(20) ?: 35.45
 
         fun chain(id: String?): List<Element> {
             val list = mutableListOf<Element>()
@@ -94,6 +96,14 @@ object DocxHtml {
             merge(props, lvl?.kid("w:pPr"))
             merge(props, direct)
 
+            val tabs = sequenceOf(styles?.all("w:pPrDefault")?.firstOrNull()?.kid("w:pPr"))
+                .plus(inherited.map { it.kid("w:pPr") }).plus(direct)
+                .flatMap { it?.kid("w:tabs")?.kids().orEmpty().asSequence() }
+                .fold(sortedSetOf<Double>()) { set, tab ->
+                    val position = pt(tab.value("w:pos"))
+                    if (tab.value() == "clear") set.remove(position) else set.add(position)
+                    set
+                }.joinToString(",")
             var type = "none"
             var listStyle = ""
             if (lvl != null) {
@@ -153,7 +163,7 @@ object DocxHtml {
                 else -> 0
             }
             return Para(runs, align, type, listStyle, numId.orEmpty(), pt(ind?.value("w:left") ?: ind?.value("w:start")),
-                ind?.value("w:hanging")?.let { -pt(it) } ?: pt(ind?.value("w:firstLine")))
+                ind?.value("w:hanging")?.let { -pt(it) } ?: pt(ind?.value("w:firstLine")), tabs)
         }
     }
 
@@ -191,7 +201,7 @@ object DocxHtml {
                     "<div class=\"udf-list-marker\" data-k=\"skip\" contenteditable=\"false\">$marker&nbsp;</div>" +
                     "<div class=\"udf-list-content\">$inner</div></div>"
             } else inner.toString()
-            return "<div class=\"udf-paragraph\" data-tabs=\"\" data-p=\"${index[p]}\" data-al=\"${m.align}\" data-lt=\"${m.type}\" " +
+            return "<div class=\"udf-paragraph\" data-tabs=\"${m.tabs}\" data-step=\"${docx.tabStep}\" data-p=\"${index[p]}\" data-al=\"${m.align}\" data-lt=\"${m.type}\" " +
                 "data-ls=\"${m.style}\" data-lid=\"${m.id}\" data-li=\"${m.left}\" data-ns=\"0\" style=\"text-align:$align;" +
                 "padding-left:${padding}pt;text-indent:${if (list) 0.0 else m.first}pt;\">$content</div>"
         }
@@ -492,7 +502,10 @@ object DocxHtml {
         val pkg = "http://schemas.openxmlformats.org/package/2006"
         write(file, mapOf(
             "[Content_Types].xml" to ("<Types xmlns=\"$pkg/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
-                "<Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/$DOC\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>").toByteArray(),
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/$DOC\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+                "<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/></Types>").toByteArray(),
+            "word/settings.xml" to "<w:settings xmlns:w=\"$W\"><w:defaultTabStop w:val=\"720\"/></w:settings>".toByteArray(),
+            "word/_rels/document.xml.rels" to "<Relationships xmlns=\"$pkg/relationships\"><Relationship Id=\"rId1\" Type=\"$REL/settings\" Target=\"settings.xml\"/></Relationships>".toByteArray(),
             "_rels/.rels" to "<Relationships xmlns=\"$pkg/relationships\"><Relationship Id=\"rId1\" Type=\"$REL/officeDocument\" Target=\"$DOC\"/></Relationships>".toByteArray(),
             DOC to ("<w:document xmlns:w=\"$W\"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\"/><w:sz w:val=\"24\"/></w:rPr><w:t></w:t></w:r></w:p>" +
                 "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"850\" w:right=\"850\" w:bottom=\"850\" w:left=\"850\"/></w:sectPr></w:body></w:document>").toByteArray()

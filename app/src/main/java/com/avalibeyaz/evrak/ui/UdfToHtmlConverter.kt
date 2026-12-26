@@ -291,6 +291,7 @@ object UdfToHtmlConverter {
                     }
                     .udf-page-break { border-top: 1px dashed #bbbbbb; margin: 24pt 0; }
                     table.udf-table { border-collapse: collapse; margin: 8pt 0; width: 100%; table-layout: fixed; }
+                    table.udf-table td > table.udf-table { margin: -3pt -5.4pt; width: calc(100% + 10.8pt); }
                     table.udf-table td { padding: 3pt 5.4pt; vertical-align: top; word-break: break-word; overflow-wrap: break-word; }
                     .udf-tab { display: inline-block; min-width: 14pt; white-space: pre; }
                     .udf-list-row { display: grid; width: 100%; align-items: flex-start; }
@@ -639,7 +640,10 @@ object UdfToHtmlConverter {
                 }
             }
             val hasTabBeforeColon = Regex("\t+\\s*:").containsMatchIn(paragraphText)
-            val tabStopsAttr = parseTabStops(p).joinToString(",")
+            val tabStopsAttr = p.attrOrNull("TabSet").orEmpty().split(",").mapNotNull { entry ->
+                val parts = entry.split(":")
+                parts[0].trim().toDoubleOrNull()?.let { "$it:${parts.getOrNull(1) ?: "0"}" }
+            }.joinToString(",")
             val pAttr = " data-tabs=\"$tabStopsAttr\" data-p=\"${paragraphIds[p] ?: -1}\" data-lt=\"$listType\"" +
                     " data-ls=\"${htmlEscape(listStyle ?: "")}\" data-lid=\"${htmlEscape(p.attrOrNull("ListId") ?: "")}\"" +
                     " data-li=\"${p.attrOrNull("LeftIndent")?.toDoubleOrNull() ?: 0.0}\"" +
@@ -1444,6 +1448,49 @@ object UdfToHtmlConverter {
         })();
     """.trimIndent()
 
+    private const val TAB_LAYOUT = """
+            function layoutTabs() {
+                document.querySelectorAll('[data-p]').forEach(function (p) {
+                    var stops = (p.getAttribute('data-tabs') || '').split(',').map(function (entry) {
+                        var parts = entry.split(':');
+                        return { pos: parseFloat(parts[0]), align: parts[1] || '0' };
+                    }).filter(function (stop) { return stop.pos > 0; });
+                    var step = Number(p.getAttribute('data-step'));
+                    var tabs = Array.prototype.slice.call(p.querySelectorAll('.udf-tab'));
+                    tabs.forEach(function (tab) {
+                        tab.style.display = 'inline-block';
+                        tab.style.minWidth = '0';
+                        tab.style.width = '0';
+                    });
+                    tabs.forEach(function (tab, index) {
+                        var x = (tab.getBoundingClientRect().left - p.getBoundingClientRect().left) * 0.75;
+                        var stop = stops.filter(function (item) { return item.pos > x + 0.1; })[0];
+                        var width;
+                        if (stop) {
+                            width = stop.pos - x;
+                            if (stop.align === '1' || stop.align === '2') {
+                                var range = document.createRange();
+                                range.setStartAfter(tab);
+                                if (tabs[index + 1]) range.setEndBefore(tabs[index + 1]);
+                                else range.setEnd(p, p.childNodes.length);
+                                var following = range.getBoundingClientRect().width * 0.75;
+                                width -= stop.align === '2' ? following / 2 : following;
+                            }
+                        } else if (stops.length && !step) {
+                            width = 5;
+                        } else {
+                            var size = step || 72;
+                            width = (Math.floor((x + 0.1) / size) + 1) * size - x;
+                        }
+                        tab.style.width = Math.max(width, 0) + 'pt';
+                    });
+                });
+            }
+            if (document.fonts) document.fonts.ready.then(layoutTabs);
+"""
+
+    const val TAB_SCRIPT = "(function () {" + TAB_LAYOUT + "layoutTabs(); })();"
+
     val EDITOR_SCRIPT = """
         (function () {
             if (window.udfCmd) return;
@@ -1575,7 +1622,7 @@ object UdfToHtmlConverter {
                 var range = s.getRangeAt(0);
                 var node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
                 var p = node && node.closest("[data-p]");
-                var stops = p ? (p.getAttribute("data-tabs") || "").split(",").map(Number).filter(function (n) { return n > 0; }) : [];
+                var stops = p ? (p.getAttribute("data-tabs") || "").split(",").map(parseFloat).filter(function (n) { return n > 0; }) : [];
                 var currentPos = 0, tabIndex = 0;
                 function advanceTab() {
                     if (tabIndex < stops.length) {
@@ -1633,7 +1680,10 @@ object UdfToHtmlConverter {
                 tab.style.cssText = "display:inline-block;width:" + width + "pt;";
                 tab.textContent = "\u00a0";
                 range.insertNode(tab);
-                range.setStartAfter(tab);
+                var gap = document.createTextNode('\u200b');
+                tab.after(gap);
+                layoutTabs();
+                range.setStart(gap, 1);
                 range.collapse(true);
                 s.removeAllRanges();
                 s.addRange(range);
@@ -1729,9 +1779,12 @@ object UdfToHtmlConverter {
                 p.setAttribute('data-li', value);
                 p.setAttribute('data-nli', value);
                 var list = p.getAttribute('data-lt') !== 'none';
-                p.setAttribute('data-nfi', list ? 0 : -value);
                 p.style.paddingLeft = Math.max(value - (list ? 25 : 0), 0) + 'pt';
-                p.style.textIndent = list ? '0pt' : (-value + 'pt');
+                if (parseFloat(p.style.textIndent) < 0) {
+                    p.setAttribute('data-nfi', 0);
+                    p.style.textIndent = '0pt';
+                }
+                layoutTabs();
             }
             function setList(p, type, ls) {
                 var previous = p.previousElementSibling;
@@ -1750,6 +1803,74 @@ object UdfToHtmlConverter {
                     setIndent(p, Math.max(parseFloat(p.getAttribute('data-li')) || 0, 25));
                 }
             }
+            $TAB_LAYOUT
+            function tabBefore(range) {
+                var node = range.startContainer, previous;
+                if (node.nodeType === 3) {
+                    if (node.nodeValue.slice(0, range.startOffset).replace(/\u200b/g, '')) return null;
+                    previous = node.previousSibling;
+                } else {
+                    previous = node.childNodes[range.startOffset - 1];
+                    if (!previous) previous = node.previousSibling;
+                }
+                while (true) {
+                    while (!previous) {
+                        node = node.parentNode;
+                        if (!node || !node.getAttribute || node.getAttribute('data-p') !== null) return null;
+                        previous = node.previousSibling;
+                    }
+                    if (previous.nodeType === 1 && previous.classList.contains('udf-tab')) return previous;
+                    if (previous.nodeType === 3 && previous.nodeValue.replace(/\u200b/g, '')) return null;
+                    if (previous.lastChild && previous.getAttribute('data-k') !== 'skip') previous = previous.lastChild;
+                    else {
+                        var next = previous.previousSibling;
+                        if (!next) node = previous;
+                        previous = next;
+                    }
+                }
+            }
+            function leaveList(p) {
+                setList(p, 'none', '');
+                renumber();
+                layoutTabs();
+                var range = document.createRange();
+                range.selectNodeContents(p);
+                range.collapse(true);
+                var s = window.getSelection();
+                s.removeAllRanges();
+                s.addRange(range);
+                saved = range.cloneRange();
+                follow();
+            }
+            document.addEventListener('beforeinput', function (event) {
+                var s = window.getSelection();
+                if (!s.rangeCount || !s.isCollapsed) return;
+                var back = event.inputType === 'deleteContentBackward';
+                if (!back && event.inputType !== 'insertParagraph') return;
+                var range = s.getRangeAt(0);
+                var el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                var p = el && el.closest('[data-p]');
+                if (p && p.getAttribute('data-lt') !== 'none') {
+                    var content = p.querySelector('.udf-list-content') || p;
+                    var test = document.createRange();
+                    test.selectNodeContents(content);
+                    if (back) test.setEnd(range.startContainer, range.startOffset);
+                    if (!test.toString().replace(/\u200b/g, '') && !test.cloneContents().querySelector('.udf-tab')) {
+                        event.preventDefault();
+                        leaveList(p);
+                        return;
+                    }
+                }
+                var tab = back && tabBefore(range);
+                if (tab) {
+                    event.preventDefault();
+                    tab.remove();
+                    layoutTabs();
+                    follow();
+                }
+            });
+            document.addEventListener('input', layoutTabs);
+            layoutTabs();
             document.addEventListener('keydown', function (ev) {
                 if (ev.key === 'Tab') { ev.preventDefault(); insertTab(); }
             });

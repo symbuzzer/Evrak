@@ -256,8 +256,8 @@ fun DocumentEditor(
 
     LaunchedEffect(isEditMode, htmlContent) {
         if (htmlContent != null && webViewInstance != null) {
-            val htmlToLoad = if (isEditMode) prepareHtmlForEdit(htmlContent!!) else htmlContent!!
-            webViewInstance?.settings?.javaScriptEnabled = isEditMode
+            val htmlToLoad = withDocumentFonts(context, if (isEditMode) prepareHtmlForEdit(htmlContent!!) else blockPageScripts(htmlContent!!))
+            webViewInstance?.settings?.javaScriptEnabled = true
             webViewInstance?.isFocusable = true
             webViewInstance?.isFocusableInTouchMode = true
             webViewInstance?.loadDataWithBaseURL("https://evrak.app/", htmlToLoad, "text/html", "UTF-8", null)
@@ -931,6 +931,9 @@ fun DocumentEditor(
                                         (view as? ObservableWebView)?.notifyScroll()
                                         if (isEditMode) {
                                             view?.evaluateJavascript(UdfToHtmlConverter.EDITOR_SCRIPT, null)
+                                            view?.post { view.requestFocus() }
+                                        } else {
+                                            view?.evaluateJavascript(UdfToHtmlConverter.TAB_SCRIPT, null)
                                         }
                                     }
 
@@ -971,6 +974,12 @@ fun DocumentEditor(
                                         )
                                     }
                                 }
+                                setOnTouchListener { view, event ->
+                                    if (isEditMode && event.action == android.view.MotionEvent.ACTION_DOWN && !view.hasFocus()) {
+                                        view.requestFocus()
+                                    }
+                                    false
+                                }
                                 addJavascriptInterface(UdfEditorBridge(this) { formatState = it }, "UdfBridge")
                                 addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
                                     if (isEditMode && bottom - top != oldBottom - oldTop && view.hasFocus()) {
@@ -978,7 +987,7 @@ fun DocumentEditor(
                                     }
                                 }
                                 settings.apply {
-                                    javaScriptEnabled = isEditMode
+                                    javaScriptEnabled = true
                                     loadWithOverviewMode = true
                                     useWideViewPort = true
                                     builtInZoomControls = true
@@ -989,12 +998,12 @@ fun DocumentEditor(
                                     blockNetworkLoads = true
                                     mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                 }
-                                val initialHtml = if (isEditMode) prepareHtmlForEdit(htmlContent!!) else htmlContent!!
+                                val initialHtml = withDocumentFonts(context, if (isEditMode) prepareHtmlForEdit(htmlContent!!) else blockPageScripts(htmlContent!!))
                                 loadDataWithBaseURL("https://evrak.app/", initialHtml, "text/html", "UTF-8", null)
                             }
                         },
                         update = { webView ->
-                            webView.settings.javaScriptEnabled = isEditMode
+                            webView.settings.javaScriptEnabled = true
                             webView.isFocusable = true
                             webView.isFocusableInTouchMode = true
                         },
@@ -1406,4 +1415,26 @@ private fun SignatureDetailRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium
         )
     }
+}
+private fun blockPageScripts(html: String): String =
+    html.replaceFirst("<head>", "<head><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">")
+
+private var documentFontCss: String? = null
+
+private fun withDocumentFonts(context: android.content.Context, html: String): String {
+    val css = documentFontCss ?: listOf(
+        Triple("Regular", "normal", "normal"),
+        Triple("Bold", "bold", "normal"),
+        Triple("Italic", "normal", "italic"),
+        Triple("BoldItalic", "bold", "italic")
+    ).joinToString("") { (name, weight, style) ->
+        try {
+            val bytes = context.assets.open("unpack/user/fonts/LiberationSerif-$name.ttf").use { it.readBytes() }
+            val data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            "@font-face{font-family:'Times New Roman';font-weight:$weight;font-style:$style;src:url(data:font/ttf;base64,$data) format('truetype');}"
+        } catch (_: Exception) {
+            ""
+        }
+    }.also { documentFontCss = it }
+    return html.replaceFirst("</head>", "<style>$css</style></head>")
 }
