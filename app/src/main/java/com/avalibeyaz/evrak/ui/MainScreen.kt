@@ -44,6 +44,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import coil.compose.rememberAsyncImagePainter
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
@@ -91,7 +93,7 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
 
     var isSelectionMode by remember { mutableStateOf(false) }
-    val selectedIds = remember { mutableStateSetOf<Int>() }
+    val selectedIds = remember { mutableStateListOf<Int>() }
     val selectedFileContexts = remember { mutableStateMapOf<Int, Pair<EvrakFilter, com.avalibeyaz.evrak.EvrakDateFilter>>() }
     var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
@@ -545,7 +547,9 @@ fun MainScreen(
                                 IconButton(
                                     onClick = {
                                         if (selectedIds.isNotEmpty()) {
-                                            val selectedEvraks = filteredList.filter { selectedIds.contains(it.id) }
+                                            val selectedEvraks = selectedIds.mapNotNull { id ->
+                                                filteredList.find { it.id == id } ?: historyList.find { it.id == id }
+                                            }
                                             if (selectedEvraks.size == 1) {
                                                 val evrak = selectedEvraks[0]
                                                 selectedEvrak = evrak
@@ -1357,7 +1361,9 @@ fun MainScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val selectedEvraks = filteredList.filter { selectedIds.contains(it.id) }
+                        val selectedEvraks = selectedIds.mapNotNull { id ->
+                            filteredList.find { it.id == id } ?: historyList.find { it.id == id }
+                        }
                         for (evrak in selectedEvraks) {
                             onDeleteClick(evrak)
                         }
@@ -1470,6 +1476,7 @@ fun EvrakItem(
     evrak: Evrak,
     isSelectionMode: Boolean,
     isSelected: Boolean,
+    selectionIndex: Int = 0,
     onToggleSelect: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -1512,11 +1519,35 @@ fun EvrakItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSelectionMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onToggleSelect() },
-                    modifier = Modifier.size(32.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable { onToggleSelect() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected && selectionIndex > 0) {
+                        Surface(
+                            modifier = Modifier.size(28.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = selectionIndex.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    } else {
+                        Checkbox(
+                            checked = false,
+                            onCheckedChange = { onToggleSelect() },
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.width(2.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -1539,7 +1570,7 @@ fun EvrakItem(
 fun EvrakLazyContent(
     filteredList: List<Evrak>,
     isSelectionMode: Boolean,
-    selectedIds: Set<Int>,
+    selectedIds: List<Int>,
     onToggleSelect: (Int) -> Unit,
     onItemClick: (Evrak) -> Unit,
     onLongClick: (Evrak) -> Unit,
@@ -1552,11 +1583,13 @@ fun EvrakLazyContent(
     ) {
         items(filteredList, key = { it.id }) { evrak ->
             val isSelected = selectedIds.contains(evrak.id)
+            val selectionIndex = if (isSelected) selectedIds.indexOf(evrak.id) + 1 else 0
             if (isSelectionMode) {
                 EvrakItem(
                     evrak = evrak,
                     isSelectionMode = true,
                     isSelected = isSelected,
+                    selectionIndex = selectionIndex,
                     onToggleSelect = { onToggleSelect(evrak.id) },
                     onClick = { onItemClick(evrak) },
                     onLongClick = { onLongClick(evrak) }
