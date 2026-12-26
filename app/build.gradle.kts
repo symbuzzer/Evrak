@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.tiff.renderer)
     implementation(libs.zip4j)
     implementation(libs.junrar)
+    implementation(libs.pdfbox.android)
     implementation(libs.play.review.ktx)
 
     testImplementation(libs.junit)

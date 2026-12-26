@@ -8,16 +8,19 @@ UYAP, CELSE, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whats
 
 Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorununu ve UDF dosyalarının mobil cihazlarda görüntülenirken bozulması sorununu da ortadan kaldırır.
 
+Evrak uygulamasının diğer uygulamalarda bulunmayan başka bir önemli özelliği de birden fazla farklı formattaki belge ve resmi (EYP, ZIP ve RAR hariç) tek bir PDF dosyasında birleştirebilmesidir.
+
 ## Özellikler
 
 - **Çoklu format desteği:** UDF, TIFF, PDF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT), EYP, ZIP, RAR, HTML, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF
 - **Basit ve hızlı:** Dosyayı aç, görüntüle - başka hiçbir şeye gerek yok
-- **Belge içi arama:** Metin içeren belgelerde kelime araması yapılabilir
-- **Paylaşma ve kaydetme:** Görüntülenen dosyalar istenilen yere kaydedilebilir veya doğrudan başka uygulamalarla paylaşılabilir
+- **UDF oluşturma, düzenleme, imzalama, imzaları görüntüleme:** E-imza cihaza takılarak UDF dosyaları kolaylıkla imzalanabilir
 - **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
-- **UDF oluşturma, düzenleme, imzalama, imzaları görüntüleme:** E-imzanızı cihazınıza takarak UDF dosyalarını kolaylıkla imzalayabilirsiniz
 - **Sorunsuz Türkçe karakterler:** Özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorunu yok
+- **Belge birleştirme:** Birden fazla farklı formattaki belgeyi (EYP, ZIP ve RAR hariç) tek bir PDF dosyasında birleştirilebilir
 - **ZIP ve RAR dosyalarını görüntüleme ve ayıklama:** ZIP ve RAR paketlerinin içeriği görüntülenebilir ve istenilen klasöre ayıklanabilir
+- **Paylaşma ve kaydetme:** Görüntülenen dosyalar istenilen yere kaydedilebilir veya doğrudan başka uygulamalarla paylaşılabilir
+- **Belge içi arama:** Metin içeren belgelerde kelime araması yapılabilir
 - **Yazdırma:** Bütün dosya türleri (EYP, ZIP ve RAR hariç), Android'in kendi yazdırma özelliği ile doğrudan cihazınızdan yazdırılabilir
 - **Geçmiş:** Açılan dosyalar tarih sırasına göre uygulama içinde listelenir
 - **Dosya arama:** Geçmişteki dosyalar isimleri ile aranabilir
@@ -74,6 +77,7 @@ Bu proje aşağıdaki açık kaynak kütüphaneleri kullanmaktadır:
 |----------------------------------------------------------------------------------------------------------------------------| --- |
 | [Coil](https://github.com/coil-kt/coil) (coil-compose, coil-gif) — görsel yükleme (JPG/PNG/GIF/WEBP/BMP/HEIC/AVIF)         | Apache License 2.0 |
 | [PDF.js](https://mozilla.github.io/pdf.js/) — Mozilla tarafından geliştirilen PDF görüntüleme motoru                       | Apache License 2.0 |
+| [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) — PDF işleme ve birleştirme kütüphanesi                       | Apache License 2.0 |
 | [tiffrenderer](https://github.com/lucf15/TiffRenderer) — TIFF render motoru ve PDF dönüşümü                                | Apache License 2.0 |
 | [LibreOffice Core](https://www.libreoffice.org/) (LibreOfficeKit) — DOCX/DOC/XLSX/XLS/PPTX/PPT görüntüleme ve PDF dönüşümü | Mozilla Public License 2.0 |
 | [Zip4j](https://github.com/srikanth-lingala/zip4j) — ZIP görüntüleme, ayıklama ve karakter kodlama desteği                 | Apache License 2.0 |
@@ -125,7 +129,7 @@ Evrak uygulamasının önbelliğinde tutulan dosyalar, uygulamada gerçekleşebi
 
 e-imzacım uygulaması, UDF dosyalarının eksiksiz ve sorunsuz imzalanmasını garanti etmez.
 
-e-imzacım uygulaması, e-imza şifrenizi hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde bullanılmaz.
+e-imzacım uygulaması, e-imza şifrenizi ve sertifikasını hiç bir yerde tutmaz ve saklamaz. Şifreniz doğrudan e-imza donanımına iletilir ve başka hiç bir işlemde kullanılmaz.
 
 e-imzacım uygulaması ile yalnızca Evrak uygulamasından gelen ve emin olduğunuz belgeleri imzalamanız önemle tavsiye olunur.
 

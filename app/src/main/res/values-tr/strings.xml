@@ -182,4 +182,9 @@
     <string name="color_turquoise">Turkuaz</string>
     <string name="color_pink">Pembe</string>
     <string name="color_yellow">Sarı</string>
+    <string name="confirm_merge_pdf">Seçilen belgeler, seçilme sırasına göre PDF olarak tek bir dosyada birleştirilecek. Bu işlem biraz zaman alabilir. Ayrıca UDF dosyalarındaki imzalar da aktarılmaz. Devam etmek istiyor musunuz?</string>
+    <string name="merge">Birleştir</string>
+    <string name="merging">Birleştiriliyor&#8230;</string>
+    <string name="merged_document_name">Birleştirilen belge</string>
+    <string name="merge_pdf_title">PDF olarak birleştir</string>
 </resources>

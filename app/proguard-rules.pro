@@ -28,3 +28,5 @@
 -keepclassmembernames class io.github.lucf15.tiffrenderer.** {
     *;
 }
+
+-dontwarn com.gemalto.jp2.**

@@ -182,4 +182,9 @@
     <string name="color_turquoise">Turquoise</string>
     <string name="color_pink">Pink</string>
     <string name="color_yellow">Yellow</string>
+    <string name="confirm_merge_pdf">The selected documents will be merged into a single PDF file in the order they were selected. This may take some time. Also, signatures in UDF files are not carried over. Do you want to continue?</string>
+    <string name="merge">Merge</string>
+    <string name="merging">Merging&#8230;</string>
+    <string name="merged_document_name">Merged document</string>
+    <string name="merge_pdf_title">Merge as PDF</string>
 </resources>

@@ -151,6 +151,11 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                         openDocumentTask(context, evrak.path, evrak.name, editMode = true)
                     }
                 },
+                onPdfMerged = { filePath, displayName ->
+                    viewModel.ensureEvrak(filePath, displayName) { evrak ->
+                        openDocumentTask(context, evrak.path, evrak.name)
+                    }
+                },
                 onEditClick = { evrak ->
                     viewModel.updateEvrakTimestamp(evrak)
                     openDocumentTask(context, evrak.path, evrak.name, editMode = true)

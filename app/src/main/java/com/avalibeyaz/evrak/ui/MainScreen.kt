@@ -87,7 +87,8 @@ fun MainScreen(
     historySavingEnabled: Boolean = true,
     onHistorySavingChange: (Boolean) -> Unit = {},
     onNewDocumentCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> },
-    onEditClick: (Evrak) -> Unit = { _ -> }
+    onEditClick: (Evrak) -> Unit = { _ -> },
+    onPdfMerged: (filePath: String, displayName: String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -109,6 +110,9 @@ fun MainScreen(
     var conversionMessage by remember { mutableStateOf("") }
     val defaultConvertingMessage = stringResource(id = R.string.converting)
     val preparingMessage = stringResource(id = R.string.preparing)
+    var isMerging by remember { mutableStateOf(false) }
+    var showMergeConfirm by remember { mutableStateOf(false) }
+    val mergingMessage = stringResource(id = R.string.merging)
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
     var conversionError by remember { mutableStateOf<String?>(null) }
     var initialUri by remember { mutableStateOf<Uri?>(null) }
@@ -237,6 +241,8 @@ fun MainScreen(
         isSearchOpen = false
         searchQuery = ""
     }
+
+    BackHandler(enabled = isMerging) { }
 
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = object : ActivityResultContracts.OpenDocument() {
@@ -502,6 +508,32 @@ fun MainScreen(
                                     Icon(
                                         imageVector = Icons.Default.SelectAll,
                                         contentDescription = stringResource(id = if (selectedIds.size == filteredList.size) R.string.deselect_all else R.string.select_all)
+                                    )
+                                }
+                            }
+
+                            val canMerge = selectedIds.size >= 2 && selectedIds.all { id ->
+                                val evrak = historyList.find { it.id == id }
+                                evrak != null && PdfMerger.canMerge(evrak.path)
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                    TooltipAnchorPosition.Above
+                                ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(stringResource(id = R.string.merge))
+                                    }
+                                },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(
+                                    onClick = { showMergeConfirm = true },
+                                    enabled = canMerge
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PictureAsPdf,
+                                        contentDescription = stringResource(id = R.string.merge)
                                     )
                                 }
                             }
@@ -1202,9 +1234,10 @@ fun MainScreen(
     }
 
     if (showNewDocumentDialog) {
+        val newDocumentName = stringResource(id = R.string.new_document)
         val initialText = remember(showNewDocumentDialog) {
             val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
-            "Yeni Belge $timestamp"
+            "$newDocumentName $timestamp"
         }
         var textFieldValue by remember(showNewDocumentDialog) {
             mutableStateOf(
@@ -1336,6 +1369,52 @@ fun MainScreen(
                             shareFile(context, selectedEvrak!!)
                         }
                     }
+                }
+            }
+        )
+    }
+
+    if (showMergeConfirm) {
+        val mergedBaseName = stringResource(id = R.string.merged_document_name)
+        AlertDialog(
+            onDismissRequest = { showMergeConfirm = false },
+            title = { Text(text = stringResource(id = R.string.merge_pdf_title)) },
+            text = { Text(text = stringResource(id = R.string.confirm_merge_pdf)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showMergeConfirm = false
+                        // selectedIds keeps the order in which the files were selected
+                        val toMerge = selectedIds.mapNotNull { id -> historyList.find { it.id == id } }
+                        conversionMessage = mergingMessage
+                        isMerging = true
+                        isConverting = true
+                        scope.launch {
+                            val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+                            val fileName = "$mergedBaseName $timestamp.pdf"
+                            try {
+                                val result = PdfMerger.merge(context, toMerge, fileName)
+                                if (result is DocumentConverter.ConversionResult.Success) {
+                                    selectedIds.clear()
+                                    selectedFileContexts.clear()
+                                    isSelectionMode = false
+                                    onPdfMerged(result.outputFile.absolutePath, fileName)
+                                } else if (result is DocumentConverter.ConversionResult.Error) {
+                                    conversionError = result.message
+                                }
+                            } finally {
+                                isMerging = false
+                                isConverting = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.merge))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMergeConfirm = false }) {
+                    Text(text = stringResource(id = R.string.cancel))
                 }
             }
         )
