@@ -33,6 +33,11 @@ object DocxHtml {
     private fun Element.kid(tag: String) = kids().firstOrNull { it.tagName == tag }
     private fun Element.all(tag: String) = getElementsByTagName(tag).let { l -> (0 until l.length).map { l.item(it) as Element } }
     private fun Element.value(name: String = "w:val") = getAttribute(name).takeIf { it.isNotEmpty() }
+    private fun ownRuns(p: Element) = p.all("w:r").filter { run ->
+        var node = run.parentNode
+        while (node != null && node.nodeName != "w:p") node = node.parentNode
+        node === p
+    }
     private fun pt(v: String?) = (v?.toDoubleOrNull() ?: 0.0) / 20
     private fun on(e: Element?) = e != null && e.value() !in setOf("0", "false", "none")
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
@@ -126,7 +131,7 @@ object DocxHtml {
                 }
             }
 
-            val runs = p.all("w:r").map { r ->
+            val runs = ownRuns(p).map { r ->
                 val own = r.kid("w:rPr")
                 val rp = mutableMapOf<String, Element>()
                 merge(rp, styles?.all("w:rPrDefault")?.firstOrNull()?.kid("w:rPr"))
@@ -138,6 +143,8 @@ object DocxHtml {
                         "w:t" -> it.textContent.replace('\u00a0', ' ')
                         "w:tab" -> "\t"
                         "w:br", "w:cr" -> "\u2028"
+                        "w:noBreakHyphen" -> "\u2011"
+                        "w:softHyphen" -> "\u00ad"
                         else -> ""
                     }
                 }
@@ -152,7 +159,7 @@ object DocxHtml {
                 rp["w:color"]?.value()?.takeIf { it.length == 6 }?.let { css += "color:#$it;" }
                 val fill = highlights[rp["w:highlight"]?.value()] ?: rp["w:shd"]?.value("w:fill")?.takeIf { it.length == 6 && it != "auto" }
                 fill?.let { css += "background-color:#$it;" }
-                Run(r, text, r.kids().any { it.tagName in atomTags }, b, i, u, css)
+                Run(r, text, r.kids().any { it.tagName in atomTags || (it.tagName == "w:br" && it.value("w:type") in setOf("page", "column")) }, b, i, u, css)
             }
 
             val ind = props["w:ind"]
@@ -256,7 +263,7 @@ object DocxHtml {
                     parent.insertBefore(it, next)
                     it.kid("w:pPr")?.let { pr -> pr.kid("w:sectPr")?.let { s -> pr.removeChild(s) } }
                 }
-                fill(docx, target, template.all("w:r"), model, block)
+                fill(docx, target, ownRuns(template), model, block)
             }
         }
 
@@ -300,7 +307,7 @@ object DocxHtml {
         val marker = xml.createElement("marker")
         val first = p.kids().firstOrNull { it.tagName == "w:r" || it.all("w:r").isNotEmpty() }
         p.insertBefore(marker, first)
-        p.all("w:r").forEach { run ->
+        ownRuns(p).forEach { run ->
             var parent: Node = run.parentNode
             parent.removeChild(run)
             while (parent !== p && (parent as Element).all("w:r").isEmpty()) {
@@ -352,8 +359,8 @@ object DocxHtml {
                     }
             }
             if (listOf("f", "z", "c", "h").any { segment.has(it) }) style(run, segment)
-            Regex("\t|\u2028|\n|[^\t\u2028\n]+").findAll(segment.optString("t")).forEach {
-                val child = xml.createElement(when (it.value) { "\t" -> "w:tab"; "\u2028", "\n" -> "w:br"; else -> "w:t" })
+            Regex("\t|\u2028|\n|\u2011|\u00ad|[^\t\u2028\n\u2011\u00ad]+").findAll(segment.optString("t")).forEach {
+                val child = xml.createElement(when (it.value) { "\t" -> "w:tab"; "\u2028", "\n" -> "w:br"; "\u2011" -> "w:noBreakHyphen"; "\u00ad" -> "w:softHyphen"; else -> "w:t" })
                 if (child.tagName == "w:t") {
                     child.setAttribute("xml:space", "preserve")
                     child.textContent = it.value

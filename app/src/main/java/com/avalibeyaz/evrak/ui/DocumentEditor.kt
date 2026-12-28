@@ -109,7 +109,6 @@ fun DocumentEditor(
     var currentMatch by rememberSaveable { mutableIntStateOf(0) }
     var totalMatches by rememberSaveable { mutableIntStateOf(0) }
     var hasSearched by rememberSaveable { mutableStateOf(false) }
-    var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
     var showNumberDialog by remember { mutableStateOf(false) }
 
@@ -117,12 +116,46 @@ fun DocumentEditor(
     var formatState by remember { mutableStateOf(UdfFormatState()) }
     var showEditSignatureWarningDialog by remember { mutableStateOf(false) }
 
+    var webViewInstance by remember { mutableStateOf<ObservableWebView?>(null) }
+    var initialBlocks by remember { mutableStateOf<String?>(null) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    fun discardEdit() {
+        showDiscardDialog = false
+        initialBlocks = null
+        isEditMode = false
+        onEditFinished?.invoke(false)
+    }
+
+    fun requestExitEdit() {
+        val webView = webViewInstance
+        if (webView == null || initialBlocks == null) {
+            discardEdit()
+            return
+        }
+        webView.evaluateJavascript(UdfToHtmlConverter.EDITED_BLOCKS_SCRIPT) { current ->
+            if (current == initialBlocks) discardEdit() else showDiscardDialog = true
+        }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            text = { Text(stringResource(id = R.string.discard_changes)) },
+            confirmButton = {
+                TextButton(onClick = { discardEdit() }) { Text(stringResource(id = R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text(stringResource(id = R.string.cancel)) }
+            }
+        )
+    }
+
     BackHandler(enabled = isFullScreen || isEditMode) {
         if (isFullScreen) {
             isFullScreen = false
         } else if (isEditMode) {
-            isEditMode = false
-            onEditFinished?.invoke(false)
+            requestExitEdit()
         }
     }
 
@@ -279,10 +312,7 @@ fun DocumentEditor(
                             )
                         },
                         navigationIcon = {
-                            IconButton(onClick = {
-                                isEditMode = false
-                                onEditFinished?.invoke(false)
-                            }) {
+                            IconButton(onClick = { requestExitEdit() }) {
                                 Icon(Icons.Default.Close, contentDescription = stringResource(id = R.string.cancel))
                             }
                         },
@@ -930,7 +960,15 @@ fun DocumentEditor(
                                         (view as? ObservableWebView)?.notifyScroll()
                                         if (isEditMode) {
                                             view?.evaluateJavascript(UdfToHtmlConverter.EDITOR_SCRIPT, null)
-                                            view?.post { view.requestFocus() }
+                                            view?.post {
+                                                view.requestFocus()
+                                                view.evaluateJavascript("window.udfStart && udfStart()") {
+                                                    view.evaluateJavascript(UdfToHtmlConverter.EDITED_BLOCKS_SCRIPT) { blocks ->
+                                                        initialBlocks = blocks
+                                                    }
+                                                    showKeyboard(view)
+                                                }
+                                            }
                                         } else {
                                             view?.evaluateJavascript(UdfToHtmlConverter.TAB_SCRIPT, null)
                                         }
@@ -973,9 +1011,22 @@ fun DocumentEditor(
                                         )
                                     }
                                 }
+                                var downX = 0f
+                                var downY = 0f
+                                val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
                                 setOnTouchListener { view, event ->
-                                    if (isEditMode && event.action == android.view.MotionEvent.ACTION_DOWN && !view.hasFocus()) {
-                                        view.requestFocus()
+                                    when (event.action) {
+                                        android.view.MotionEvent.ACTION_DOWN -> {
+                                            downX = event.x
+                                            downY = event.y
+                                            if (isEditMode && !view.hasFocus()) view.requestFocus()
+                                        }
+                                        android.view.MotionEvent.ACTION_UP -> {
+                                            val isTap = kotlin.math.abs(event.x - downX) < slop &&
+                                                kotlin.math.abs(event.y - downY) < slop &&
+                                                event.eventTime - event.downTime < android.view.ViewConfiguration.getLongPressTimeout()
+                                            if (isEditMode && isTap) view.postDelayed({ showKeyboard(view) }, 100)
+                                        }
                                     }
                                     false
                                 }
@@ -986,6 +1037,7 @@ fun DocumentEditor(
                                     }
                                 }
                                 settings.apply {
+                                    textZoom = 100
                                     javaScriptEnabled = true
                                     loadWithOverviewMode = true
                                     useWideViewPort = true
@@ -1436,4 +1488,12 @@ private fun withDocumentFonts(context: android.content.Context, html: String): S
         }
     }.also { documentFontCss = it }
     return html.replaceFirst("</head>", "<style>$css</style></head>")
+}
+
+private fun showKeyboard(view: android.view.View) {
+    if (!view.isAttachedToWindow) return
+    view.requestFocus()
+    val manager = view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+        as? android.view.inputmethod.InputMethodManager
+    manager?.showSoftInput(view, 0)
 }

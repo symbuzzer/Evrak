@@ -1962,6 +1962,15 @@ object UdfToHtmlConverter {
                 Object.keys(kept).forEach(function (k) { markCaret(k, kept[k]); });
                 follow();
             });
+            window.udfStart = function () {
+                if (restore()) follow();
+            };
+            document.addEventListener('paste', function (event) {
+                if (!event.clipboardData) return;
+                event.preventDefault();
+                var text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                if (text) document.execCommand('insertText', false, text);
+            });
             window.udfCmd = function (command, value) {
                 if (!restore()) return;
                 if (command === 'bold' || command === 'italic' || command === 'underline') {
