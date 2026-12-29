@@ -71,7 +71,7 @@ object UdfToHtmlConverter {
                 if (x509.basicConstraints < 0) {
                     val subject = x509.subjectX500Principal.name.ifBlank { x509.subjectDN?.name ?: "" }
                     val issuer = x509.issuerX500Principal.name.ifBlank { x509.issuerDN?.name ?: "" }
-                    val cn = extractCnFromDn(subject) ?: extractCnFromDn(x509.subjectDN?.name.orEmpty()) ?: "Bilinmeyen İmza"
+                    val cn = extractCnFromDn(subject) ?: extractCnFromDn(x509.subjectDN?.name.orEmpty()) ?: ""
                     val notBefore = x509.notBefore?.toString() ?: ""
                     val notAfter = x509.notAfter?.toString() ?: ""
                     val sigAlg = x509.sigAlgName ?: ""
@@ -121,7 +121,7 @@ object UdfToHtmlConverter {
                 if (details.isEmpty() && text.isNotBlank()) {
                     details.add(
                         UdfSignatureDetail(
-                            name = "E-İmza",
+                            name = "",
                             issuer = "",
                             notBefore = "",
                             notAfter = "",

@@ -62,7 +62,7 @@ fun WordToPdfLoader(
                         if (result is DocumentConverter.ConversionResult.Success) {
                             true
                         } else {
-                            val msg = if (result is DocumentConverter.ConversionResult.Error) result.message else "Conversion failed"
+                            val msg = if (result is DocumentConverter.ConversionResult.Error) result.message else context.getString(R.string.error_unknown)
                             withContext(Dispatchers.Main) {
                                 loadError = FileErrorUtils.getStandardizedErrorMessage(context, msg)
                             }

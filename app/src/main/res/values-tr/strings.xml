@@ -188,4 +188,13 @@
     <string name="merged_document_name">Birleştirilen belge</string>
     <string name="merge_pdf_title">PDF olarak birleştir</string>
     <string name="discard_changes">Değişikliklerden vazgeçilsin mi?</string>
+    <string name="confirm_archive_zip">Seçilen belgeler ZIP dosyasında arşivlenecek. Bu işlem biraz zaman alabilir. Devam etmek istiyor musunuz?</string>
+    <string name="archive">Arşivle</string>
+    <string name="archiving">Arşivleniyor&#8230;</string>
+    <string name="archived_document_name">Arşivlenen belge</string>
+    <string name="archive_zip_title">ZIP olarak arşivle</string>
+    <string name="error_eimzacim_activity_not_found">Aktivite bulunamadı (E-İmzacım uygulamasının sürümünü kontrol edin)</string>
+    <string name="error_with_message">Hata: %1$s</string>
+    <string name="error_directory_not_found">Seçilen klasör bulunamadı</string>
+    <string name="error_out_of_memory">Yetersiz bellek</string>
 </resources>

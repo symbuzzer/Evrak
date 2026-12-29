@@ -28,79 +28,38 @@ object DocumentConverter {
         data class Error(val message: String, val cause: Throwable? = null) : ConversionResult()
     }
 
-    suspend fun convert(inputFile: File, outputFile: File, context: Context? = null): ConversionResult {
+    suspend fun convert(inputFile: File, outputFile: File, context: Context): ConversionResult {
         if (!inputFile.exists()) {
-            val errorMsg = context?.getString(R.string.error_input_file_not_found, inputFile.absolutePath)
-                ?: "Input file not found: ${inputFile.absolutePath}"
-            return ConversionResult.Error(errorMsg)
+            return ConversionResult.Error(context.getString(R.string.error_input_file_not_found, inputFile.absolutePath))
         }
 
         val ext = inputFile.extension.lowercase()
         if (ext in listOf("doc", "docx", "xls", "xlsx", "ppt", "pptx")) {
             if (!validateOfficeFile(inputFile)) {
-                val errorMsg = context?.let { FileErrorUtils.getStandardizedErrorMessage(it, "Invalid or corrupted office file") }
-                    ?: "Invalid or corrupted office file"
-                return ConversionResult.Error(errorMsg)
+                return ConversionResult.Error(context.getString(R.string.error_file_incomplete))
             }
         }
 
         return when (ext) {
             "tif", "tiff" -> convertTiffToPdf(inputFile, outputFile, context)
-            "udf" -> {
-                if (context != null) {
-                    convertUdfToPdf(inputFile, outputFile, context)
-                } else {
-                    ConversionResult.Error("Context is required for UDF conversion.")
-                }
-            }
-            "doc", "docx", "ppt", "pptx" -> {
-                if (context != null) {
-                    convertWordToPdfWithLibreOffice(inputFile, outputFile, context)
-                } else {
-                    val errorMsg = "Context is required for Office conversion."
-                    ConversionResult.Error(errorMsg)
-                }
-            }
-            "xls", "xlsx" -> {
-                if (context != null) {
-                    convertExcelToPdfWithWebView(inputFile, outputFile, context)
-                } else {
-                    val errorMsg = "Context is required for Excel conversion."
-                    ConversionResult.Error(errorMsg)
-                }
-            }
-            "html", "htm" -> {
-                if (context != null) {
-                    convertHtmlFileToPdf(inputFile, outputFile, context)
-                } else {
-                    val errorMsg = context?.getString(R.string.error_context_required) ?: "Context is required for HTML conversion."
-                    ConversionResult.Error(errorMsg)
-                }
-            }
-            "txt" -> {
-                if (context != null) {
-                    convertTxtToPdf(inputFile, outputFile, context)
-                } else {
-                    ConversionResult.Error("Context is required for TXT conversion.")
-                }
-            }
-            else -> {
-                val errorMsg = context?.getString(R.string.error_unsupported_type, inputFile.extension)
-                    ?: "Unsupported file type: .${inputFile.extension}"
-                ConversionResult.Error(errorMsg)
-            }
+            "udf" -> convertUdfToPdf(inputFile, outputFile, context)
+            "doc", "docx", "ppt", "pptx" -> convertWordToPdfWithLibreOffice(inputFile, outputFile, context)
+            "xls", "xlsx" -> convertExcelToPdfWithWebView(inputFile, outputFile, context)
+            "html", "htm" -> convertHtmlFileToPdf(inputFile, outputFile, context)
+            "txt" -> convertTxtToPdf(inputFile, outputFile, context)
+            else -> ConversionResult.Error(context.getString(R.string.error_unsupported_type, inputFile.extension))
         }
     }
 
     suspend fun convertToHtml(inputFile: File, outputFile: File, context: Context): ConversionResult {
-        if (!inputFile.exists()) return ConversionResult.Error("File not found")
+        if (!inputFile.exists()) return ConversionResult.Error(context.getString(R.string.error_input_file_not_found, inputFile.absolutePath))
         return withContext(Dispatchers.IO) {
             try {
                 val success = LibreOfficeManager.convertToHtml(inputFile, outputFile, context)
                 if (success) ConversionResult.Success(outputFile)
-                else ConversionResult.Error("LibreOffice HTML conversion failed")
+                else ConversionResult.Error(context.getString(R.string.error_conversion_failed, context.getString(R.string.error_unknown)))
             } catch (e: Exception) {
-                ConversionResult.Error(e.localizedMessage ?: "HTML conversion error")
+                ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.localizedMessage ?: context.getString(R.string.error_unknown)))
             }
         }
     }
@@ -110,7 +69,7 @@ object DocumentConverter {
             val html = inputFile.readText(Charsets.UTF_8)
             convertHtmlToPdfWithWebView(html, outputFile, context)
         } catch (e: Exception) {
-            ConversionResult.Error("HTML read error: ${e.message}")
+            ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.message ?: context.getString(R.string.error_unknown)))
         }
     }
 
@@ -160,13 +119,13 @@ object DocumentConverter {
                                             activePfd = null
                                             deferred.complete(ConversionResult.Success(outputFile))
                                         } catch (e: Exception) {
-                                            deferred.complete(ConversionResult.Error("PDF close error"))
+                                            deferred.complete(ConversionResult.Error(context.getString(R.string.error_conversion_failed, context.getString(R.string.error_unknown))))
                                         }
                                     },
                                     onFailure = { error ->
                                         try { pfd.close() } catch (_: Exception) {}
                                         activePfd = null
-                                        deferred.complete(ConversionResult.Error("PDF write failed: $error"))
+                                        deferred.complete(ConversionResult.Error(context.getString(R.string.error_conversion_failed, error ?: context.getString(R.string.error_unknown))))
                                     }
                                 )
                                 adapter.onWrite(arrayOf(android.print.PageRange.ALL_PAGES), pfd, null, writeCallback)
@@ -174,13 +133,13 @@ object DocumentConverter {
                             onFailure = { error ->
                                 try { pfd.close() } catch (_: Exception) {}
                                 activePfd = null
-                                deferred.complete(ConversionResult.Error("PDF layout failed: $error"))
+                                deferred.complete(ConversionResult.Error(context.getString(R.string.error_conversion_failed, error ?: context.getString(R.string.error_unknown))))
                             }
                         )
                         adapter.onLayout(null, printAttributes, null, layoutCallback, null)
                     } catch (e: Exception) {
                         if (!deferred.isCompleted) {
-                            deferred.complete(ConversionResult.Error("PDF creation failed: ${e.message}"))
+                            deferred.complete(ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.message ?: context.getString(R.string.error_unknown))))
                         }
                     }
                 }, 3500)
@@ -246,7 +205,7 @@ object DocumentConverter {
             val html = "<html><body style='white-space: pre-wrap; font-family: monospace;'>$escapedText</body></html>"
             convertHtmlToPdfWithWebView(html, outputFile, context)
         } catch (e: Exception) {
-            ConversionResult.Error("TXT error: ${e.message}")
+            ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.message ?: context.getString(R.string.error_unknown)))
         }
     }
 
@@ -283,7 +242,7 @@ object DocumentConverter {
                     htmlResult
                 }
             } catch (e: Exception) {
-                ConversionResult.Error("Excel print conversion error: ${e.localizedMessage}")
+                ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.localizedMessage ?: context.getString(R.string.error_unknown)))
             } finally {
                 try { if (tempHtml.exists()) tempHtml.delete() } catch (_: Exception) {}
             }
@@ -322,7 +281,7 @@ object DocumentConverter {
         }
     }
 
-    suspend fun convertTiffToPdf(inputFile: File, outputFile: File, context: Context? = null): ConversionResult {
+    suspend fun convertTiffToPdf(inputFile: File, outputFile: File, context: Context): ConversionResult {
         val pdfDocument = PdfDocument()
         var pfd: ParcelFileDescriptor? = null
         var tiffRenderer: TiffRenderer? = null
@@ -360,7 +319,7 @@ object DocumentConverter {
                         pdfDocument.finishPage(pdfPage)
                         bitmap.recycle()
                     } else {
-                        throw IllegalStateException("Failed to decode page $pageIndex")
+                        throw IllegalStateException(context.getString(R.string.error_unknown))
                     }
                 }
             } else {
@@ -374,14 +333,14 @@ object DocumentConverter {
                     pageIndex++
                 }
                 if (pageIndex == 0) {
-                    throw IllegalStateException("Failed to parse TIFF file")
+                    throw IllegalStateException(context.getString(R.string.error_unknown))
                 }
             }
 
             writePdf(pdfDocument, outputFile)
             return ConversionResult.Success(outputFile)
         } catch (e: Exception) {
-            val msg = context?.let { FileErrorUtils.getStandardizedErrorMessage(it, e) } ?: "TIFF error: ${e.message}"
+            val msg = FileErrorUtils.getStandardizedErrorMessage(context, e)
             return ConversionResult.Error(msg)
         } finally {
             try { tiffRenderer?.close() } catch (_: Exception) {}

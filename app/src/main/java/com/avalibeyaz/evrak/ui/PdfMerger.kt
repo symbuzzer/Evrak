@@ -104,7 +104,7 @@ object PdfMerger {
             )
         } catch (e: OutOfMemoryError) {
             DocumentConverter.ConversionResult.Error(
-                "$currentName: ${context.getString(R.string.error_conversion_failed, "OutOfMemoryError")}"
+                "$currentName: ${context.getString(R.string.error_out_of_memory)}"
             )
         } finally {
             tempDir.deleteRecursively()

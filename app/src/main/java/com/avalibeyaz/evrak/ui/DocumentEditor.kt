@@ -669,7 +669,7 @@ fun DocumentEditor(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = detail.name,
+                                        text = detail.name.ifBlank { stringResource(id = R.string.unknown_signature) },
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -702,7 +702,7 @@ fun DocumentEditor(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = signer,
+                                        text = signer.ifBlank { stringResource(id = R.string.unknown_signature) },
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -761,10 +761,10 @@ fun DocumentEditor(
                                             showSignatureDialog = false
                                         } catch (e: ActivityNotFoundException) {
                                             e.printStackTrace()
-                                            Toast.makeText(context, "Aktivite bulunamadı (E-İmzacım uygulamasının sürümünü kontrol edin)", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, R.string.error_eimzacim_activity_not_found, Toast.LENGTH_LONG).show()
                                         } catch (e: Exception) {
                                             e.printStackTrace()
-                                            Toast.makeText(context, "Hata: ${e.message}", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.error_with_message, e.message ?: context.getString(R.string.error_unknown)), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 },
@@ -798,7 +798,7 @@ fun DocumentEditor(
                     onDismissRequest = { selectedSignatureDetail = null },
                     title = {
                         Text(
-                            text = detail.name,
+                            text = detail.name.ifBlank { stringResource(id = R.string.unknown_signature) },
                             style = MaterialTheme.typography.titleMedium
                         )
                     },

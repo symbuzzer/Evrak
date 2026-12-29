@@ -88,7 +88,7 @@ fun MainScreen(
     onHistorySavingChange: (Boolean) -> Unit = {},
     onNewDocumentCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> },
     onEditClick: (Evrak) -> Unit = { _ -> },
-    onPdfMerged: (filePath: String, displayName: String) -> Unit = { _, _ -> }
+    onFileCreated: (filePath: String, displayName: String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -113,6 +113,9 @@ fun MainScreen(
     var isMerging by remember { mutableStateOf(false) }
     var showMergeConfirm by remember { mutableStateOf(false) }
     val mergingMessage = stringResource(id = R.string.merging)
+    var isArchiving by remember { mutableStateOf(false) }
+    var showArchiveConfirm by remember { mutableStateOf(false) }
+    val archivingMessage = stringResource(id = R.string.archiving)
     var showFormatDialog by remember { mutableStateOf<String?>(null) }
     var conversionError by remember { mutableStateOf<String?>(null) }
     var initialUri by remember { mutableStateOf<Uri?>(null) }
@@ -242,7 +245,7 @@ fun MainScreen(
         searchQuery = ""
     }
 
-    BackHandler(enabled = isMerging) { }
+    BackHandler(enabled = isMerging || isArchiving) { }
 
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = object : ActivityResultContracts.OpenDocument() {
@@ -535,6 +538,27 @@ fun MainScreen(
                                         imageVector = Icons.Default.PictureAsPdf,
                                         contentDescription = stringResource(id = R.string.merge)
                                     )
+                                }
+                            }
+
+                            if (selectedIds.isNotEmpty()) {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                        TooltipAnchorPosition.Above
+                                    ),
+                                    tooltip = {
+                                        PlainTooltip {
+                                            Text(stringResource(id = R.string.archive))
+                                        }
+                                    },
+                                    state = rememberTooltipState()
+                                ) {
+                                    IconButton(onClick = { showArchiveConfirm = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.FolderZip,
+                                            contentDescription = stringResource(id = R.string.archive)
+                                        )
+                                    }
                                 }
                             }
 
@@ -1398,7 +1422,7 @@ fun MainScreen(
                                     selectedIds.clear()
                                     selectedFileContexts.clear()
                                     isSelectionMode = false
-                                    onPdfMerged(result.outputFile.absolutePath, fileName)
+                                    onFileCreated(result.outputFile.absolutePath, fileName)
                                 } else if (result is DocumentConverter.ConversionResult.Error) {
                                     conversionError = result.message
                                 }
@@ -1414,6 +1438,52 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showMergeConfirm = false }) {
+                    Text(text = stringResource(id = R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showArchiveConfirm) {
+        val archiveBaseName = stringResource(id = R.string.archived_document_name)
+        AlertDialog(
+            onDismissRequest = { showArchiveConfirm = false },
+            title = { Text(text = stringResource(id = R.string.archive_zip_title)) },
+            text = { Text(text = stringResource(id = R.string.confirm_archive_zip)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showArchiveConfirm = false
+                        // selectedIds keeps the order in which the files were selected
+                        val toArchive = selectedIds.mapNotNull { id -> historyList.find { it.id == id } }
+                        conversionMessage = archivingMessage
+                        isArchiving = true
+                        isConverting = true
+                        scope.launch {
+                            val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+                            val fileName = "$archiveBaseName $timestamp.zip"
+                            try {
+                                val result = ZipArchiver.archive(context, toArchive, fileName)
+                                if (result is DocumentConverter.ConversionResult.Success) {
+                                    selectedIds.clear()
+                                    selectedFileContexts.clear()
+                                    isSelectionMode = false
+                                    onFileCreated(result.outputFile.absolutePath, fileName)
+                                } else if (result is DocumentConverter.ConversionResult.Error) {
+                                    conversionError = result.message
+                                }
+                            } finally {
+                                isArchiving = false
+                                isConverting = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.archive))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showArchiveConfirm = false }) {
                     Text(text = stringResource(id = R.string.cancel))
                 }
             }

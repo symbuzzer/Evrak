@@ -188,4 +188,13 @@
     <string name="merged_document_name">Merged document</string>
     <string name="merge_pdf_title">Merge as PDF</string>
     <string name="discard_changes">Discard changes?</string>
+    <string name="confirm_archive_zip">The selected documents will be archived into a ZIP file. This may take some time. Do you want to continue?</string>
+    <string name="archive">Archive</string>
+    <string name="archiving">Archiving&#8230;</string>
+    <string name="archived_document_name">Archived document</string>
+    <string name="archive_zip_title">Archive as ZIP</string>
+    <string name="error_eimzacim_activity_not_found">Activity not found (check the version of the E-İmzacım app)</string>
+    <string name="error_with_message">Error: %1$s</string>
+    <string name="error_directory_not_found">The selected folder does not exist</string>
+    <string name="error_out_of_memory">Not enough memory</string>
 </resources>

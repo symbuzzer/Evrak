@@ -58,7 +58,7 @@ fun OfficeToHtmlLoader(
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        val msg = if (result is DocumentConverter.ConversionResult.Error) result.message else "Conversion failed"
+                        val msg = if (result is DocumentConverter.ConversionResult.Error) result.message else context.getString(R.string.error_unknown)
                         loadError = FileErrorUtils.getStandardizedErrorMessage(context, msg)
                     }
                 }

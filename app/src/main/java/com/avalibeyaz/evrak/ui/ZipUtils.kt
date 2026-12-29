@@ -1,5 +1,6 @@
 package com.avalibeyaz.evrak.ui
 
+import com.avalibeyaz.evrak.R
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
@@ -90,7 +91,7 @@ object ZipUtils {
                 }
             }
         } else {
-            throw Exception("Picked directory does not exist")
+            throw Exception(context.getString(R.string.error_directory_not_found))
         }
     }
 }
