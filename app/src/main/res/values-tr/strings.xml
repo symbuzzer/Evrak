@@ -144,7 +144,7 @@
     <string name="more_options">Seçenekler</string>
     <string name="signature_warning">Uyarı: Bu bilgilerin doğruluğu garanti edilmez</string>
     <string name="edit">Düzenle</string>
-    <string name="edit_document">Metni düzenle</string>
+    <string name="edit_document">Belgeyi düzenle</string>
     <string name="edit_warning_title">İmza silinecek</string>
     <string name="edit_warning_message">Bu evrak e-imzalıdır. Değişiklik yapılması halinde e-imza(lar) silinecektir. Devam etmek istiyor musunuz?</string>
     <string name="continue_action">Devam et</string>
