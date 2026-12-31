@@ -2,7 +2,7 @@
 [<img width="220" height="66" src="https://github.com/user-attachments/assets/7c2fadad-e134-4566-a5cb-9f4a0f32732a" />](https://play.google.com/store/apps/details?id=com.avalibeyaz.evrak)
 
 
-**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını oluşturma, düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
+**Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (CSV, PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını oluşturma, düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
 
 UYAP, Celse, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Aynı şekilde UDF imzalamak için geliştirilen piyasadaki bir çok uygulama ücretli veya reklamlıdır. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan, ücretsiz ve reklamsız bir şekilde karşılar.  
 
@@ -12,10 +12,10 @@ Evrak uygulamasının diğer uygulamalarda bulunmayan başka bir önemli özelli
 
 ## Özellikler
 
-- **Çoklu format desteği:** UDF, TIFF, PDF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT), EYP, ZIP, RAR, HTML, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF
+- **Çoklu format desteği:** UDF, TIFF, PDF, Word (DOCX, DOC), Excel (XLSX, XLS), CSV, PowerPoint (PPTX, PPT), EYP, ZIP, RAR, HTML, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF
 - **Basit ve hızlı:** Dosyayı aç, görüntüle - başka hiçbir şeye gerek yok
 - **UDF oluşturma, düzenleme, imzalama, imzaları görüntüleme:** E-imza cihaza takılarak UDF dosyaları kolaylıkla imzalanabilir
-- **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
+- **UDF, TIFF, Word (DOCX, DOC), Excel (XLSX, XLS), CSV, PowerPoint (PPTX, PPT) ve HTML dosyalarını PDF'e çevirme:** Paylaşma ve kaydetme esnasında istenirse bu dosyalar PDF'e çevrilebilir
 - **Sorunsuz Türkçe karakterler:** Özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorunu yok
 - **Belge birleştirme:** Birden fazla farklı formattaki belgeyi (EYP, ZIP ve RAR hariç) tek bir PDF dosyasında birleştirilebilir
 - **ZIP ve RAR dosyalarını görüntüleme ve ayıklama:** ZIP ve RAR paketlerinin içeriği görüntülenebilir ve istenilen klasöre ayıklanabilir
@@ -61,6 +61,7 @@ Evrak uygulamasının, Celse ile Uyap Doküman Editör'ü uygulaması olmadan do
 | PDF        | `.pdf`                                                             |
 | Word       | `.docx`, `.doc`                                                    |
 | Excel      | `.xlsx`, `.xls`                                                    |
+| CSV        | `.csv`                                                   |
 | PowerPoint | `.pptx`, `.ppt`                                                    |
 | EYP        | `.eyp`                                                             |
 | Arşiv      | `.zip`, `.rar`                                                     |
