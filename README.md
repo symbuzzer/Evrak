@@ -4,7 +4,7 @@
 
 **Evrak**, avukatların ve arabulucuların günlük iş akışında en sık karşılaştığı dosya formatlarını (UDF, TIFF, PDF, DOCX, DOC, XLSX, XLS, EYP, ZIP, RAR, HTML) ve diğer bazı yaygın dosya formatlarını (PPTX, PPT, TXT, JPG, GIF, PNG, WEBP, BMP, HEIC, AVIF) tek bir uygulama üzerinden basit, sade ve hızlı bir şekilde görüntülemesini sağlayan, ayrıca UDF dosyalarını oluşturma, düzenleme, imzalama, imzaları görüntüleme ve PDF'e dönüştürme özelliğine sahip ücretsiz ve reklamsız bir Android uygulamasıdır.
 
-UYAP, CELSE, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Aynı şekilde UDF imzalamak için geliştirilen piyasadaki bir çok uygulama ücretli veya reklamlıdır. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan, ücretsiz ve reklamsız bir şekilde karşılar.  
+UYAP, Celse, e-arabulucu, e-Adalet vb. uygulamalar üzerinden veya e-posta/Whatsapp vb. mesajlaşma uygulamaları aracılığıyla gelen evrakları açmak için genellikle birden fazla farklı uygulamaya ihtiyaç duyulur. Aynı şekilde UDF imzalamak için geliştirilen piyasadaki bir çok uygulama ücretli veya reklamlıdır. Evrak Android uygulaması, bu ihtiyacı tek bir yerde, gereksiz karmaşıklık olmadan, ücretsiz ve reklamsız bir şekilde karşılar.  
 
 Ayrıca Evrak Android uygulaması; özellikle UDF'den dönüştürülen PDF dosyalarındaki Türkçe karakterlerin görüntülenememe sorununu ve UDF dosyalarının mobil cihazlarda görüntülenirken bozulması sorununu da ortadan kaldırır.
 
@@ -47,9 +47,9 @@ Evrak uygulaması ile artık UDF belgelerini e-imzanızı cihazınıza takarak i
 
 e-imzacım, Evrak uygulamasının içerisinde değil, ayrı bir uygulama olarak sunulmaktadır. Bunun nedeni Evrak uygulamasının açık kaynak kodlu kalması gerekliliğidir. Ancak e-imzacım uygulamasının kaynak kodlarını, bu özelikleri para ile satan veya kullanıcılara reklam gösteren geliştiricilerden uzak tutmak için şimdilik paylaşmayı uygun görmemekteyim.
 
-## CELSE Android uygulaması entegrasyonu
+## Celse Android uygulaması entegrasyonu
 
-Evrak uygulamasının, CELSE ile Uyap Doküman Editör'ü uygulaması olmadan doğrudan çalışabilmesi için [şu adımları izleyin.](https://github.com/symbuzzer/UDE_stub)
+Evrak uygulamasının, Celse ile Uyap Doküman Editör'ü uygulaması olmadan doğrudan çalışabilmesi için [şu adımları izleyin.](https://github.com/symbuzzer/UDE_stub)
 
 
 ## Desteklenen dosya formatları

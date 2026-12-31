@@ -34,7 +34,7 @@
     <string name="about_supported_formats">Supported formats:</string>
     <string name="about_supported_formats_list">UDF TIFF PDF DOCX DOC XLSX XLS PPTX PPT EYP ZIP RAR HTML TXT JPG GIF PNG WEBP BMP HEIC AVIF</string>
 
-    <string name="about_celse_integration_desc">Perform CELSE app integration</string>
+    <string name="about_celse_integration_desc">Perform Celse app integration</string>
     <string name="about_share_app_desc">Share the Evrak app</string>
     <string name="about_contact_developer_desc">Report a bug to the developer or say hello</string>
     <string name="about_view_on_play_store_desc">Rate the app on the Play Store</string>
@@ -97,7 +97,7 @@
 
     <string name="downloads">Downloads</string>
     <string name="documents">Documents</string>
-    <string name="celse">CELSE</string>
+    <string name="celse">Celse</string>
     <string name="error_folder_selection_not_supported">Your file manager does not support opening a specific folder. The file manager will open directly instead going forward.</string>
     <string name="save_success">File saved successfully</string>
     <string name="save_error">An error occurred while saving the file</string>
@@ -132,7 +132,7 @@
     <string name="history_saving_title">Save to history</string>
     <string name="view_only_mode_desc">Only file viewing mode is active. Documents you have viewed are not saved to history or anywhere else.</string>
     <string name="logcat_no_records">No logcat records found</string>
-    <string name="celse_launch_failed">Could not launch CELSE</string>
+    <string name="celse_launch_failed">Could not launch Celse</string>
     <string name="pdf_viewer_error_title">An error occurred</string>
     <string name="pdf_viewer_lib_load_failed">Could not load the PDF.js library: %1$s</string>
     <string name="pdf_viewer_page_loading">Loading page %1$d&#8230;</string>

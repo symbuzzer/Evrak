@@ -34,7 +34,7 @@
     <string name="about_supported_formats">Desteklenen formatlar:</string>
     <string name="about_supported_formats_list">UDF TIFF PDF DOCX DOC XLSX XLS PPTX PPT EYP ZIP RAR HTML TXT JPG GIF PNG WEBP BMP HEIC AVIF</string>
 
-    <string name="about_celse_integration_desc">CELSE uygulaması entegrasyonunu gerçekleştirin</string>
+    <string name="about_celse_integration_desc">Celse uygulaması entegrasyonunu gerçekleştirin</string>
     <string name="about_share_app_desc">Evrak uygulamasını paylaşın</string>
     <string name="about_contact_developer_desc">Geliştiriciye hata bildirin veya merhaba deyin</string>
     <string name="about_view_on_play_store_desc">Uygulamayı Play Store üzerinden değerlendirin</string>
@@ -97,7 +97,7 @@
 
     <string name="downloads">İndirilenler</string>
     <string name="documents">Belgeler</string>
-    <string name="celse">CELSE</string>
+    <string name="celse">Celse</string>
     <string name="error_folder_selection_not_supported">Dosya yöneticiniz belirli bir klasörü açmayı desteklemiyor. Bundan sonra doğrudan dosya yöneticisi açılacaktır.</string>
     <string name="save_success">Dosya başarıyla kaydedildi</string>
     <string name="save_error">Dosya kaydedilirken hata oluştu</string>
@@ -132,7 +132,7 @@
     <string name="history_saving_title">Geçmişe kaydet</string>
     <string name="view_only_mode_desc">Sadece dosya görüntüleme modu etkin. Görüntülemiş olduğunuz dosyalar geçmişe ve başka hiçbir yere kaydedilmez.</string>
     <string name="logcat_no_records">Logcat kaydı bulunamadı</string>
-    <string name="celse_launch_failed">CELSE uygulaması başlatılamadı</string>
+    <string name="celse_launch_failed">Celse uygulaması başlatılamadı</string>
     <string name="pdf_viewer_error_title">Bir hata oluştu</string>
     <string name="pdf_viewer_lib_load_failed">PDF.js kütüphanesi yüklenemedi: %1$s</string>
     <string name="pdf_viewer_page_loading">Sayfa %1$d yükleniyor&#8230;</string>
