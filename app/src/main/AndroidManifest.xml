@@ -62,6 +62,30 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="text/csv" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="text/comma-separated-values" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="text/x-csv" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="text/x-comma-separated-values" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/csv" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/x-csv" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/x-udf" />
         </intent>
         <intent>
@@ -125,6 +149,12 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
                 <data android:mimeType="application/vnd.ms-excel" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="text/x-comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/x-csv" />
                 <data android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
                 <data android:mimeType="image/tiff" />
@@ -226,8 +256,6 @@
                 <data android:mimeType="application/octet-stream" android:scheme="content"/>
             </intent-filter>
 
-            <!-- YENİ: Türü (MIME) belirtilmemiş content/file VIEW intent'leri için (Samsung Dosyalarım) -->
-            <!-- Bu filtreye bilerek mimeType EKLENMEDİ. -->
             <intent-filter android:priority="150">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -236,7 +264,6 @@
                 <data android:scheme="file"/>
             </intent-filter>
 
-            <!-- YENİ: Herhangi bir türle gelen content/file VIEW intent'leri (yol/host kısıtı YOK) -->
             <intent-filter android:priority="140">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -246,7 +273,6 @@
                 <data android:mimeType="*/*"/>
             </intent-filter>
 
-            <!-- EvrakLog Dosya Açma Filtreleri -->
             <intent-filter android:priority="290">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -273,7 +299,6 @@
                 <data android:pathPattern=".*.EVRAKLOG" />
             </intent-filter>
 
-            <!-- EYP Dosya Açma Filtreleri -->
             <intent-filter android:priority="280">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

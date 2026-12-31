@@ -34,7 +34,6 @@ object PdfMerger {
         evraks: List<Evrak>,
         outputName: String
     ): DocumentConverter.ConversionResult = withContext(Dispatchers.IO) {
-        // Remove leftovers of an earlier merge that was killed midway
         context.cacheDir.listFiles()
             ?.filter { it.name.startsWith(TEMP_PREFIX) }
             ?.forEach { it.deleteRecursively() }
@@ -85,7 +84,6 @@ object PdfMerger {
                     }
                 }
 
-                // Fails here, with the file name known, for damaged or password protected PDFs
                 PDDocument.load(pdf, memory).close()
                 merger.addSource(pdf)
             }
@@ -112,7 +110,6 @@ object PdfMerger {
         }
     }
 
-    // Same PDF renderer and "fit to page" layout that Android's PrintHelper uses
     private fun convertImage(context: Context, input: File, output: File) {
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(input)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

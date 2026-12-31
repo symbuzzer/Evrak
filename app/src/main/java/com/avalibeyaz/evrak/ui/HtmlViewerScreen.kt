@@ -162,7 +162,8 @@ fun HtmlViewerScreen(
         } else {
             try {
                 var content = file.readText(Charsets.UTF_8)
-                val isExcel = originalExtension?.contains("XLS", true) == true
+                val isExcel = originalExtension?.contains("XLS", true) == true ||
+                        originalExtension?.equals("CSV", true) == true
                 val isPresentation = originalExtension?.contains("PPT", true) == true
 
                 val tableStyle = if (isExcel) {
@@ -280,23 +281,6 @@ fun HtmlViewerScreen(
                         ) {
                             IconButton(onClick = { isFullScreen = true }) {
                                 Icon(Icons.Default.Fullscreen, contentDescription = stringResource(id = R.string.full_screen))
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(id = R.string.save))
-                                }
-                            },
-                            state = rememberTooltipState()
-                        ) {
-                            IconButton(onClick = {
-                                showFormatDialog = "save"
-                            }) {
-                                Icon(Icons.Default.Save, contentDescription = stringResource(id = R.string.save))
                             }
                         }
                         TooltipBox(

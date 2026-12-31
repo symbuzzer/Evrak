@@ -231,6 +231,8 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
             val isExcel = filePath.endsWith(".xlsx", true) ||
                     filePath.endsWith(".xls", true)
 
+            val isCsv = filePath.endsWith(".csv", true)
+
             val isPowerPoint = filePath.endsWith(".pptx", true) ||
                     filePath.endsWith(".ppt", true)
 
@@ -311,6 +313,16 @@ fun EvrakApp(viewModel: MainViewModel, intent: Intent?, showCelseIntegration: Bo
                 }
                 isOffice -> {
                     WordToPdfLoader(
+                        filePath = filePath,
+                        displayName = displayName,
+                        onBackClick = onBackSafe,
+                        onShareClick = { shareFile(context, filePath) },
+                        onRenameClick = onRenameSafe,
+                        onDeleteClick = onDeleteSafe
+                    )
+                }
+                isCsv -> {
+                    CsvViewerScreen(
                         filePath = filePath,
                         displayName = displayName,
                         onBackClick = onBackSafe,

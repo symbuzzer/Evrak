@@ -64,7 +64,6 @@ object ZipArchiver {
         }
     }
 
-    // Keeps the file extension and numbers files that share a name: "name (2).pdf"
     private fun uniqueEntryName(name: String, extension: String, usedNames: MutableSet<String>): String {
         var fileName = name.replace('/', '_').replace('\\', '_')
         if (extension.isNotEmpty() && !fileName.endsWith(".$extension", ignoreCase = true)) {

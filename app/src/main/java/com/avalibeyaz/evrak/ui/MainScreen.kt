@@ -280,6 +280,12 @@ fun MainScreen(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "text/csv",
+            "text/comma-separated-values",
+            "text/x-csv",
+            "text/x-comma-separated-values",
+            "application/csv",
+            "application/x-csv",
             "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/eyp",
@@ -385,7 +391,7 @@ fun MainScreen(
         if (historyList.any {
                 val path = it.path.lowercase()
                 path.endsWith(".doc") || path.endsWith(".docx") ||
-                        path.endsWith(".xls") || path.endsWith(".xlsx") ||
+                        path.endsWith(".xls") || path.endsWith(".xlsx") || path.endsWith(".csv") ||
                         path.endsWith(".ppt") || path.endsWith(".pptx")
             }) filters.add(EvrakFilter.OFFICE)
         if (historyList.any { it.path.endsWith(".tif", true) || it.path.endsWith(".tiff", true) }) filters.add(EvrakFilter.TIFF)
@@ -413,7 +419,7 @@ fun MainScreen(
             EvrakFilter.OFFICE -> dateFiltered.filter {
                 val path = it.path.lowercase()
                 path.endsWith(".doc") || path.endsWith(".docx") ||
-                        path.endsWith(".xls") || path.endsWith(".xlsx") ||
+                        path.endsWith(".xls") || path.endsWith(".xlsx") || path.endsWith(".csv") ||
                         path.endsWith(".ppt") || path.endsWith(".pptx")
             }
             EvrakFilter.TIFF -> dateFiltered.filter { it.path.endsWith(".tif", true) || it.path.endsWith(".tiff", true) }
@@ -618,6 +624,7 @@ fun MainScreen(
                                                         path.endsWith(".doc", true) ||
                                                         path.endsWith(".xls", true) ||
                                                         path.endsWith(".xlsx", true) ||
+                                                        path.endsWith(".csv", true) ||
                                                         path.endsWith(".ppt", true) ||
                                                         path.endsWith(".pptx", true) ||
                                                         path.endsWith(".html", true) ||
@@ -1097,6 +1104,7 @@ fun MainScreen(
                                 path.endsWith(".doc", true) ||
                                 path.endsWith(".xls", true) ||
                                 path.endsWith(".xlsx", true) ||
+                                path.endsWith(".csv", true) ||
                                 path.endsWith(".ppt", true) ||
                                 path.endsWith(".pptx", true) ||
                                 path.endsWith(".html", true) ||
@@ -1128,6 +1136,7 @@ fun MainScreen(
                                 path.endsWith(".doc", true) ||
                                 path.endsWith(".xls", true) ||
                                 path.endsWith(".xlsx", true) ||
+                                path.endsWith(".csv", true) ||
                                 path.endsWith(".ppt", true) ||
                                 path.endsWith(".pptx", true) ||
                                 path.endsWith(".html", true) ||
@@ -1408,7 +1417,6 @@ fun MainScreen(
                 TextButton(
                     onClick = {
                         showMergeConfirm = false
-                        // selectedIds keeps the order in which the files were selected
                         val toMerge = selectedIds.mapNotNull { id -> historyList.find { it.id == id } }
                         conversionMessage = mergingMessage
                         isMerging = true
@@ -1454,7 +1462,6 @@ fun MainScreen(
                 TextButton(
                     onClick = {
                         showArchiveConfirm = false
-                        // selectedIds keeps the order in which the files were selected
                         val toArchive = selectedIds.mapNotNull { id -> historyList.find { it.id == id } }
                         conversionMessage = archivingMessage
                         isArchiving = true

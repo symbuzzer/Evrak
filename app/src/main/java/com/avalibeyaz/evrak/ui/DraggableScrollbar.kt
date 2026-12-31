@@ -253,7 +253,6 @@ fun BoxScope.DraggableScrollbar(
         }
     }
 
-    // Alpha for dimming: dimmed (0.4f) when idle/waiting, full (1.0f) when pressed/dragged/scrolling
     val alpha by animateFloatAsState(
         targetValue = if (isDragging || isInteracting) 1f else 0.4f,
         animationSpec = tween(durationMillis = 200),
@@ -316,7 +315,6 @@ fun BoxScope.DraggableScrollbar(
             val currentThumbWidth = thumbWidth.toPx()
             val xOffset = size.width - currentThumbWidth
 
-            // Track channel
             drawRoundRect(
                 color = trackColor.copy(alpha = if (isDragging) 0.4f else 0.15f),
                 topLeft = Offset(x = xOffset, y = 0f),
@@ -324,12 +322,10 @@ fun BoxScope.DraggableScrollbar(
                 cornerRadius = CornerRadius(x = currentThumbWidth / 2f, y = currentThumbWidth / 2f)
             )
 
-            // Thumb calculation
             val thumbHeight = (totalHeight * currentAdapter.thumbSizeRatio).coerceIn(minThumbHeightPx, totalHeight)
             val trackLength = totalHeight - thumbHeight
             val thumbTop = trackLength * currentAdapter.scrollRatio
 
-            // Outline for contrast
             drawRoundRect(
                 color = strokeColor.copy(alpha = alpha),
                 topLeft = Offset(x = xOffset - 1f, y = thumbTop - 1f),
@@ -337,7 +333,6 @@ fun BoxScope.DraggableScrollbar(
                 cornerRadius = CornerRadius(x = (currentThumbWidth + 2f) / 2f, y = (currentThumbWidth + 2f) / 2f)
             )
 
-            // Primary App Logo Blue Thumb Fill (dimmed when idle, full when pressed/dragging)
             drawRoundRect(
                 color = thumbColor.copy(alpha = alpha),
                 topLeft = Offset(x = xOffset, y = thumbTop),

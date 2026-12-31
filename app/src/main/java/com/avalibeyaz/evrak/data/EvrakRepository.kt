@@ -23,7 +23,7 @@ class EvrakRepository(private val context: Context, private val evrakDao: EvrakD
 
     private val supportedExtensions = setOf(
         ".pdf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".tiff", ".tif", ".png", ".jpg", ".jpeg", ".gif", ".udf", ".html", ".htm", ".txt", ".zip", ".rar", ".eyp",
-        ".webp", ".bmp", ".heic", ".avif", ".evraklog"
+        ".webp", ".bmp", ".heic", ".avif", ".evraklog", ".csv"
     )
 
     suspend fun addEvrakFromUri(uri: Uri, resolver: ContentResolver? = null, historySavingEnabled: Boolean = true): Evrak? {
@@ -36,6 +36,8 @@ class EvrakRepository(private val context: Context, private val evrakDao: EvrakD
 
         if (fileName.endsWith(".evraklog", ignoreCase = true)) {
             extension = ".evraklog"
+        } else if (fileName.endsWith(".csv", ignoreCase = true)) {
+            extension = ".csv"
         } else if (extension == null || extension == ".bin") {
             val lastDot = fileName.lastIndexOf('.')
             if (lastDot != -1) {
@@ -47,7 +49,7 @@ class EvrakRepository(private val context: Context, private val evrakDao: EvrakD
         val isExistingSupported = extension != null && supportedExtensions.any { it.equals(extension, ignoreCase = true) }
 
         val cacheFile = copyUriToInternalStorageWithSniffing(uri, cr) { sniffedExt ->
-            if (sniffedExt != null) {
+            if (sniffedExt != null && extension != ".csv") {
                 if (isExistingSupported || extension.isNullOrEmpty() || extension == ".bin") {
                     val isExistingUdf = extension?.equals(".udf", ignoreCase = true) == true
                     val isExistingEyp = extension?.equals(".eyp", ignoreCase = true) == true
@@ -188,6 +190,8 @@ class EvrakRepository(private val context: Context, private val evrakDao: EvrakD
                 "application/eyp" -> ".eyp"
                 "application/x-udf" -> ".udf"
                 "text/plain" -> ".txt"
+                "text/csv", "text/comma-separated-values", "text/x-csv",
+                "text/x-comma-separated-values", "application/csv", "application/x-csv" -> ".csv"
                 "image/png" -> ".png"
                 "image/jpeg" -> ".jpg"
                 "image/gif" -> ".gif"

@@ -60,6 +60,7 @@ fun getMimeType(path: String): String {
         path.endsWith(".doc", ignoreCase = true) -> "application/msword"
         path.endsWith(".xlsx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         path.endsWith(".xls", ignoreCase = true) -> "application/vnd.ms-excel"
+        path.endsWith(".csv", ignoreCase = true) -> "text/csv"
         path.endsWith(".pptx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         path.endsWith(".ppt", ignoreCase = true) -> "application/vnd.ms-powerpoint"
         path.endsWith(".tif", ignoreCase = true) || path.endsWith(".tiff", ignoreCase = true) -> "image/tiff"
@@ -85,7 +86,7 @@ fun isEvrakSupportedFormat(path: String): Boolean {
     val lower = path.lowercase()
     return lower.endsWith(".pdf") ||
             lower.endsWith(".docx") || lower.endsWith(".doc") ||
-            lower.endsWith(".xlsx") || lower.endsWith(".xls") ||
+            lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv") ||
             lower.endsWith(".pptx") || lower.endsWith(".ppt") ||
             lower.endsWith(".tif") || lower.endsWith(".tiff") ||
             lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||

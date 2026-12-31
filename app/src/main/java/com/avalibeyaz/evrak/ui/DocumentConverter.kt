@@ -45,6 +45,7 @@ object DocumentConverter {
             "udf" -> convertUdfToPdf(inputFile, outputFile, context)
             "doc", "docx", "ppt", "pptx" -> convertWordToPdfWithLibreOffice(inputFile, outputFile, context)
             "xls", "xlsx" -> convertExcelToPdfWithWebView(inputFile, outputFile, context)
+            "csv" -> convertCsvToPdf(inputFile, outputFile, context)
             "html", "htm" -> convertHtmlFileToPdf(inputFile, outputFile, context)
             "txt" -> convertTxtToPdf(inputFile, outputFile, context)
             else -> ConversionResult.Error(context.getString(R.string.error_unsupported_type, inputFile.extension))
@@ -206,6 +207,31 @@ object DocumentConverter {
             convertHtmlToPdfWithWebView(html, outputFile, context)
         } catch (e: Exception) {
             ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.message ?: context.getString(R.string.error_unknown)))
+        }
+    }
+
+    private suspend fun convertCsvToPdf(
+        inputFile: File,
+        outputFile: File,
+        context: Context
+    ): ConversionResult = withContext(Dispatchers.IO) {
+        val tempHtml = File(context.cacheDir, "csv_print_${java.util.UUID.randomUUID()}.html")
+        try {
+            CsvToHtmlConverter.convert(inputFile, tempHtml)
+            val css = "<style>table { border-collapse: collapse; width: 100%; } " +
+                    "td { border: 1px solid #ccc; padding: 4px; text-align: left; vertical-align: top; " +
+                    "white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; } " +
+                    "body { padding: 10px; }</style>"
+            val html = tempHtml.readText(Charsets.UTF_8).replaceFirst("<head>", "<head>$css")
+            convertHtmlToPdfWithWebView(html, outputFile, context)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ConversionResult.Error(context.getString(R.string.error_conversion_failed, e.localizedMessage ?: context.getString(R.string.error_unknown)))
+        } catch (e: OutOfMemoryError) {
+            ConversionResult.Error(context.getString(R.string.error_out_of_memory))
+        } finally {
+            tempHtml.delete()
         }
     }
 

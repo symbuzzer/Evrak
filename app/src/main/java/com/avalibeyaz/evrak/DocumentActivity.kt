@@ -322,6 +322,8 @@ private fun DocumentViewerContent(
     val isExcel = filePath.endsWith(".xlsx", true) ||
             filePath.endsWith(".xls", true)
 
+    val isCsv = filePath.endsWith(".csv", true)
+
     val isPowerPoint = filePath.endsWith(".pptx", true) ||
             filePath.endsWith(".ppt", true)
 
@@ -390,6 +392,16 @@ private fun DocumentViewerContent(
                     onDeleteClick = onDelete
                 )
             }
+        }
+        isCsv -> {
+            CsvViewerScreen(
+                filePath = filePath,
+                displayName = displayName,
+                onBackClick = onBack,
+                onShareClick = onShare,
+                onRenameClick = onRename,
+                onDeleteClick = onDelete
+            )
         }
         isExcel -> {
             OfficeToHtmlLoader(
